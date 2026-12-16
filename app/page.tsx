@@ -1,4 +1,4 @@
-﻿"use client";
+"use client";
 import { useState, useEffect, useRef, Fragment } from "react";
 import {
   CalendarCheck2,
@@ -12,9 +12,10 @@ import {
   Megaphone,
   Table2,
   LogOut,
-  Trash2,
+  Video,
 } from "lucide-react";
-import { date, range, clock, build, type View } from "./model";
+import { date, range, clock, queueLabel, type View } from "./model";
+import Create from "./create";
 type Data = { user: string; meetings: View[]; created: string };
 type Send = (
   action: string,
@@ -68,6 +69,7 @@ export default function Home() {
       const result = await r.json();
       if (version !== request.current) return false;
       if (!r.ok) {
+        window.scrollTo(0, 0);
         warn(result.error);
         return false;
       }
@@ -114,7 +116,12 @@ export default function Home() {
   if (!data.user)
     return (
       <main className="login">
-        <Brand />
+        <section className="welcome">
+          <Brand />
+          <CalendarArt />
+          <h2>Make time for everyone.</h2>
+          <p>Plan a session, pick a slot, and follow the queue.</p>
+        </section>
         <form
           className="panel form"
           onSubmit={(e) => {
@@ -125,11 +132,11 @@ export default function Home() {
             );
           }}
         >
-          <h1>Sign in</h1>
+          <h1>Welcome back</h1>
           <p>
             {route && route !== "new"
               ? "Sign in to view this meeting."
-              : "Access your meetings and schedule new ones."}
+              : "Sign in to see your meetings."}
           </p>
           <label>
             User ID
@@ -166,6 +173,7 @@ export default function Home() {
             </a>
           </nav>
           <div className="profile">
+            <b>{data.user[0].toUpperCase()}</b>
             {data.user}
             <button
               onClick={() => send("logout")}
@@ -193,7 +201,12 @@ export default function Home() {
         ) : (
           <>
             <div className="spread">
-              <h1>My meetings</h1>
+              <div>
+                <p className="hello">
+                  Hi, {data.user[0].toUpperCase() + data.user.slice(1)}
+                </p>
+                <h1>My meetings</h1>
+              </div>
               <a href="#new" className="primary button">
                 <Plus />
                 Schedule a meeting
@@ -204,8 +217,8 @@ export default function Home() {
             ))}
             {!data.meetings.length ? (
               <section className="panel blank">
-                <CalendarDays />
-                <h2>No meetings yet</h2>
+                <CalendarArt />
+                <h2>Your calendar is clear</h2>
                 <p>
                   Schedule a meeting or open an invitation link to get started.
                 </p>
@@ -221,15 +234,26 @@ export default function Home() {
                       key={m.id}
                       href={"#" + m.id}
                     >
-                      <div>
-                        <small>
-                          {m.admin ? "Hosting" : "Hosted by " + m.host}{" "}
-                          {m.course && " · " + m.course}
-                        </small>
-                        <h2>{m.title}</h2>
-                        <p>
-                          {date((mine || m.slots[0]).time)} · {m.venue}
-                        </p>
+                      <div className="flex event">
+                        <div className="dateTile">
+                          <strong>
+                            {new Date((mine || m.slots[0]).time).getDate()}
+                          </strong>
+                          {new Date((mine || m.slots[0]).time).toLocaleString(
+                            "en-GB",
+                            { month: "short" },
+                          )}
+                        </div>
+                        <div>
+                          <small>
+                            {m.admin ? "Hosting" : "Hosted by " + m.host}{" "}
+                            {m.course && " · " + m.course}
+                          </small>
+                          <h2>{m.title}</h2>
+                          <p>
+                            {date((mine || m.slots[0]).time)} · {m.venue}
+                          </p>
+                        </div>
                       </div>
                       <span className="flex">
                         {mine
@@ -251,162 +275,6 @@ export default function Home() {
         )}
       </main>
     </>
-  );
-}
-function Create({ send, busy }: { send: Send; busy: boolean }) {
-  const [gaps, reset] = useState<number[]>([]),
-    [summary, preview] = useState("");
-  const next = useRef(0);
-  function details(form: HTMLFormElement) {
-    const f = new FormData(form),
-      start = String(f.get("start")),
-      minutes = Number(f.get("minutes")),
-      count = Number(f.get("count"));
-    const breaks = gaps.map((k) => ({
-      after: Number(f.get("after" + k)),
-      length: Number(f.get("length" + k)),
-    }));
-    return {
-      ...Object.fromEntries(f),
-      start: start ? new Date(start).toISOString() : "",
-      minutes,
-      count,
-      breaks,
-    };
-  }
-  return (
-    <form
-      className="panel form"
-      onChange={(e) => {
-        try {
-          const d = details(e.currentTarget);
-          const rows = build(d.start, d.minutes, d.count, d.breaks);
-          const end = new Date(
-            Date.parse(rows.at(-1)!.time) + d.minutes * 60000,
-          ).toISOString();
-          preview(d.count + " slots · Ends " + date(end) + " at " + clock(end));
-        } catch {
-          preview("");
-        }
-      }}
-      onSubmit={(e) => {
-        e.preventDefault();
-        void send("create", details(e.currentTarget));
-      }}
-    >
-      <a href="#">← My meetings</a>
-      <h1>Schedule a meeting</h1>
-      <label>
-        Meeting title
-        <input name="title" required maxLength={100} />
-      </label>
-      <div className="fields">
-        <label>
-          Course code (optional)
-          <input name="course" />
-        </label>
-        <label>
-          Room or meeting link
-          <input name="venue" required />
-        </label>
-        <label>
-          First slot · local time
-          <input required type="datetime-local" name="start" />
-        </label>
-        <div className="flex">
-          <label>
-            Minutes per slot
-            <input
-              name="minutes"
-              required
-              type="number"
-              min="1"
-              max="180"
-              defaultValue="15"
-            />
-          </label>
-          <label>
-            Number of slots
-            <input
-              name="count"
-              required
-              type="number"
-              min="1"
-              max="300"
-              defaultValue="12"
-            />
-          </label>
-        </div>
-      </div>
-      {gaps.map((k) => (
-        <div key={k} className="flex">
-          <label>
-            After slot number
-            <input name={"after" + k} type="number" min="1" required />
-          </label>
-          <label>
-            Break in minutes
-            <input
-              name={"length" + k}
-              type="number"
-              min="1"
-              max="1440"
-              defaultValue="15"
-              required
-            />
-          </label>
-          <button
-            type="button"
-            aria-label="Remove break"
-            onClick={() => {
-              reset(gaps.filter((n) => n !== k));
-              preview("");
-            }}
-          >
-            <Trash2 />
-          </button>
-        </div>
-      ))}
-      <div className="spread">
-        <button
-          type="button"
-          onClick={() => {
-            reset([...gaps, next.current++]);
-            preview("");
-          }}
-        >
-          <Plus />
-          Add break
-        </button>
-        <small>{summary}</small>
-      </div>
-      <label>
-        Invite user IDs (optional)
-        <textarea
-          name="roster"
-          rows={2}
-          placeholder="Separate IDs with commas or new lines"
-        />
-      </label>
-      <small>
-        Leave blank to let anyone signed in with the meeting link join. Listed
-        users see this meeting on their dashboard.
-      </small>
-      <label>
-        <input type="checkbox" name="visible" /> Show participant IDs to
-        attendees
-      </label>
-      <label>
-        <input type="checkbox" name="group" /> One booking per group
-      </label>
-      <label>
-        <input type="checkbox" name="rank" /> Collect ranked preferences only
-        (allocation pending)
-      </label>
-      <button disabled={busy} className="primary">
-        Create meeting and get link <ArrowRight />
-      </button>
-    </form>
   );
 }
 function Schedule({ s, send, busy }: { s: View; send: Send; busy: boolean }) {
@@ -486,10 +354,18 @@ function Schedule({ s, send, busy }: { s: View; send: Send; busy: boolean }) {
           <Clock3 />
           {s.minutes} min per slot
         </span>
-        <span>
-          <MapPin />
-          {s.venue}
-        </span>
+        {s.venue && (
+          <span>
+            <MapPin />
+            {s.venue}
+          </span>
+        )}
+        {s.meet && (
+          <a className="meet" href={s.meet} target="_blank" rel="noreferrer">
+            <Video />
+            Join Google Meet
+          </a>
+        )}
         <span>
           <UserRound />
           {s.host} {s.admin && "(you)"}
@@ -638,17 +514,19 @@ function Schedule({ s, send, busy }: { s: View; send: Send; busy: boolean }) {
                   chosen = s.rank ? choices.includes(i) : selected === i;
                 const status =
                   r.status ||
-                  (own
-                    ? "Confirmed"
-                    : r.owner
-                      ? s.closed
-                        ? "Waiting"
-                        : "Booked"
-                      : s.closed
-                        ? "Closed"
-                        : chosen
-                          ? "Selected"
-                          : "Available");
+                  (s.closed && r.owner
+                    ? "Waiting"
+                    : own
+                      ? "Confirmed"
+                      : r.owner
+                        ? s.closed
+                          ? "Waiting"
+                          : "Booked"
+                        : s.closed
+                          ? "Closed"
+                          : chosen
+                            ? "Selected"
+                            : "Available");
                 return (
                   <Fragment key={i}>
                     {(!open || !r.owner || s.closed) && (
@@ -667,7 +545,7 @@ function Schedule({ s, send, busy }: { s: View; send: Send; busy: boolean }) {
                         <td>
                           <span className={"tag " + status}>
                             <i />
-                            {status}
+                            {queueLabel(status)}
                           </span>
                         </td>
                         <td>
@@ -679,7 +557,7 @@ function Schedule({ s, send, busy }: { s: View; send: Send; busy: boolean }) {
                                     Done
                                   </button>
                                   <button onClick={() => queue(i, "Skipped")}>
-                                    Skip
+                                    Absent
                                   </button>
                                 </>
                               ) : r.status ? (
@@ -698,7 +576,7 @@ function Schedule({ s, send, busy }: { s: View; send: Send; busy: boolean }) {
                                     Start
                                   </button>
                                   <button onClick={() => queue(i, "Skipped")}>
-                                    Skip
+                                    Absent
                                   </button>
                                 </>
                               )
@@ -818,5 +696,66 @@ function Schedule({ s, send, busy }: { s: View; send: Send; busy: boolean }) {
         </div>
       </div>
     </>
+  );
+}
+
+function CalendarArt() {
+  return (
+    <svg className="art" viewBox="0 0 260 158" aria-hidden="true">
+      <ellipse cx="131" cy="140" rx="93" ry="7" fill="#dbe8fa" />
+      <path
+        d="M31 43v22m-11-11h22M218 17v16m-8-8h16"
+        stroke="#f7ad28"
+        strokeWidth="5"
+        strokeLinecap="round"
+      />
+      <circle cx="224" cy="89" r="7" fill="#f28b82" />
+      <g transform="rotate(-6 124 82)">
+        <rect
+          x="54"
+          y="27"
+          width="139"
+          height="105"
+          rx="16"
+          fill="white"
+          stroke="#94baf9"
+          strokeWidth="2"
+        />
+        <path d="M54 54V42q0-15 15-15h109q15 0 15 15v12" fill="#3478e6" />
+        <path
+          d="M87 18v18m72-18v18"
+          stroke="#174ea6"
+          strokeWidth="8"
+          strokeLinecap="round"
+        />
+        {Array.from({ length: 12 }, (_, i) => (
+          <rect
+            key={i}
+            x={71 + (i % 4) * 28}
+            y={65 + Math.floor(i / 4) * 20}
+            width="19"
+            height="12"
+            rx="4"
+            fill={i === 1 ? "#fbbc04" : i === 4 ? "#f28b82" : "#dfeafb"}
+          />
+        ))}
+      </g>
+      <circle
+        cx="185"
+        cy="113"
+        r="29"
+        fill="#0b916e"
+        stroke="#fff"
+        strokeWidth="4"
+      />
+      <path
+        d="m173 113 8 8 16-17"
+        stroke="white"
+        strokeWidth="5"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        fill="none"
+      />
+    </svg>
   );
 }

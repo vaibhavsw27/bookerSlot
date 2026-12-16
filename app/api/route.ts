@@ -1,3 +1,4 @@
+import { validMeet } from "../model";
 import { NextRequest, NextResponse } from "next/server";
 import { DatabaseSync } from "node:sqlite";
 import { randomUUID } from "node:crypto";
@@ -141,6 +142,12 @@ export async function POST(req: NextRequest) {
     let created = "";
     if (user) {
       if (action === "create") {
+        check(
+          d.confirmed === true,
+          "Review and confirm the schedule before publishing.",
+        );
+        const meet = clean(d.meet ?? "", 500);
+        check(!meet || validMeet(meet), "Enter a valid Google Meet link.");
         const roster = clean(d.roster, 10000)
           .toLowerCase()
           .split(/[\s,]+/)
@@ -154,6 +161,7 @@ export async function POST(req: NextRequest) {
           title: clean(d.title),
           course: clean(d.course),
           venue: clean(d.venue, 250),
+          meet,
           host: user,
           minutes: d.minutes,
           slots: build(d.start, d.minutes, d.count, d.breaks),
@@ -167,7 +175,10 @@ export async function POST(req: NextRequest) {
           prefs: {},
           roster,
         };
-        check(s.title && s.venue, "Enter a title and location.");
+        check(
+          s.title && (s.venue || meet),
+          "Enter a title and a room or Meet link.",
+        );
         created = s.id;
         db.prepare("INSERT INTO meetings VALUES(?,?)").run(
           s.id,

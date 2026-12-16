@@ -1,4 +1,4 @@
-﻿import { spawn } from "node:child_process";
+import { spawn } from "node:child_process";
 import { once } from "node:events";
 import { randomUUID } from "node:crypto";
 import { tmpdir } from "node:os";
@@ -49,6 +49,8 @@ try {
   await student("login", { user: "student1", password: "Slot@101" });
   await other("login", { user: "student2", password: "Slot@102" });
   const form = {
+    confirmed: true,
+    meet: "https://meet.google.com/abc-defg-hij",
     title: "Test",
     course: "",
     venue: "Lab",
@@ -58,8 +60,21 @@ try {
     breaks: [{ after: 3, length: 30 }],
     roster: "student1",
   };
+  assert.ok((await host("create", { ...form, confirmed: false })).error);
+  assert.ok(
+    (
+      await host("create", {
+        ...form,
+        meet: "https://meet.google.com.invalid/abc",
+      })
+    ).error,
+  );
+  assert.equal((await student("state")).meetings.length, 0);
   const { created: id } = await host("create", form);
   assert.ok(id);
+  const shared = (await student("state")).meetings[0];
+  assert.equal(shared.meet, form.meet);
+  assert.equal(shared.slots[3].time, "2027-01-01T11:15:00.000Z");
   assert.equal((await other("state", { id })).meetings.length, 0);
   assert.ok((await other("book", { id, index: 3 })).error);
   assert.equal(

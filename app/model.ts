@@ -1,4 +1,4 @@
-﻿export type Slot = {
+export type Slot = {
   time: string;
   owner?: string;
   status?: "Live" | "Done" | "Skipped";
@@ -9,6 +9,7 @@ export type Meeting = {
   title: string;
   course: string;
   venue: string;
+  meet?: string;
   host: string;
   minutes: number;
   slots: Slot[];
@@ -89,3 +90,29 @@ export const clock = (t: string, offset = 0) =>
   new Date(Date.parse(t) + offset * 60000).toTimeString().slice(0, 5);
 export const range = (r: Slot, m: number) =>
   clock(r.time) + " – " + clock(r.time, m);
+
+export function validMeet(input: string) {
+  try {
+    const url = new URL(input);
+    return (
+      url.origin === "https://meet.google.com" &&
+      !url.username &&
+      !url.password &&
+      url.pathname.length > 1
+    );
+  } catch {
+    return false;
+  }
+}
+export function queueLabel(status: string) {
+  switch (status) {
+    case "Waiting":
+      return "In queue";
+    case "Live":
+      return "In progress";
+    case "Skipped":
+      return "Absent";
+    default:
+      return status;
+  }
+}

@@ -1,4 +1,4 @@
-﻿# BookerSlot
+# BookerSlot
 
 Created by Vaibhav.
 
@@ -14,7 +14,7 @@ Use fictional details only. These shared credentials are for testing on one comp
 | student1 | Slot@101 |
 | student2 | Slot@102 |
 
-Sign in and schedule a meeting. Add optional breaks by slot number. Enter invited IDs separated by commas or newlines to restrict access, or leave the list empty to allow any signed-in account with the link. Only the creator can run the queue and pin, replace or remove the meeting announcement. All users, including the creator, can book. Starting or skipping closes changes for everyone. Ranked sessions collect preferences only.
+Sign in and schedule a meeting. Pick a date and start time separately. Add a room or Google Meet link, then enter one invitee ID per line. Review the sheet and use Add break beside any non-final slot. Edit the break duration to shift all later times. A draft is held in memory until Confirm & publish. Closing the page discards it. Publishing makes the meeting available in the app without sending email. Leave the invitation list empty to allow any signed-in account with the link. Only the creator can run the queue and pin, replace or remove the meeting announcement. All users, including the creator, can book. Starting or skipping closes changes for everyone. Ranked sessions collect preferences only.
 
 Open a private browser window to sign in as another user. Visible pages refresh every three seconds. Guests on other devices cannot use localhost links.
 
