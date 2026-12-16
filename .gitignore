@@ -1,0 +1,10 @@
+﻿node_modules/
+.next/
+out/
+.env*
+*.db
+*.sqlite*
+*.tsbuildinfo
+next-env.d.ts
+.vercel/
+*.log
