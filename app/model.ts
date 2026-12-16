@@ -2,62 +2,81 @@
   time: string;
   owner?: string;
   status?: "Live" | "Done" | "Skipped";
+  gap?: number;
 };
-export type Session = {
+export type Meeting = {
   id: string;
-  course: string;
   title: string;
+  course: string;
   venue: string;
-  ta: string;
+  host: string;
   minutes: number;
   slots: Slot[];
-  paused?: boolean;
-  closed?: boolean;
   visible: boolean;
-  group?: string;
-  rank?: boolean;
-  choices?: number[];
+  group: boolean;
+  rank: boolean;
+  closed: boolean;
+  paused: boolean;
+  notice: string;
 };
-export function slots(start: string, minutes: number, count: number): Slot[] {
-  const d = new Date(start);
-  return Array.from({ length: count }, (_, i) => ({
-    time: new Date(+d + 60000 * minutes * i).toISOString(),
-  }));
+export type View = Meeting & {
+  admin: boolean;
+  choices: number[];
+  number?: string;
+  submitted: number;
+};
+export function check(
+  ok: unknown,
+  message = "Invalid meeting details.",
+): asserts ok {
+  if (!ok) throw new Error(message);
 }
-export function examples(): Session[] {
-  const rows = slots("2027-01-18T10:00", 15, 16);
-  const names = [
-    "Aarav Singh",
-    "Riya Shah",
-    "Dev Rao",
-    "Isha Kapoor",
-    "Kabir Jain",
-    "Ananya Roy",
-  ];
-  [0, 2, 3, 6, 8, 11].forEach((n, i) => (rows[n].owner = names[i]));
-  return [
-    {
-      id: "circuits",
-      course: "ECE301",
-      title: "Analog Circuits · Lab 3",
-      venue: "Electronics Lab, C102",
-      ta: "Rahul Sharma",
-      minutes: 15,
-      slots: rows,
-      visible: true,
-    },
-    {
-      id: "signals",
-      course: "ECE202",
-      title: "Signals and Systems · Assignment 2",
-      venue: "Room B204",
-      ta: "Meera Das",
-      minutes: 20,
-      slots: slots("2027-01-20T14:00", 20, 8),
-      visible: false,
-      rank: true,
-    },
-  ];
+export function build(
+  start: string,
+  minutes: number,
+  count: number,
+  breaks: { after: number; length: number }[],
+) {
+  let t = Date.parse(start);
+  check(
+    Number.isFinite(t) &&
+      Number.isInteger(minutes) &&
+      minutes >= 1 &&
+      minutes <= 180 &&
+      Number.isInteger(count) &&
+      count >= 1 &&
+      count <= 300,
+  );
+  const gaps = new Map<number, number>();
+  for (const { after, length } of breaks) {
+    check(
+      Number.isInteger(after) &&
+        after >= 1 &&
+        after < count &&
+        Number.isInteger(length) &&
+        length > 0 &&
+        length <= 1440 &&
+        !gaps.has(after),
+      "Each break must follow a different slot before the last one.",
+    );
+    gaps.set(after, length);
+  }
+  return Array.from({ length: count }, (_, i) => {
+    const gap = gaps.get(i + 1) || 0;
+    const time = new Date(t).toISOString();
+    t += (minutes + gap) * 60000;
+    return { time, gap };
+  });
+}
+export function reserve(s: Meeting, user: string, index: number | null) {
+  check(!s.closed && !s.rank, "Booking changes are closed.");
+  if (index !== null)
+    check(
+      Number.isInteger(index) && s.slots[index] && !s.slots[index].owner,
+      "Slot unavailable. Your previous booking is unchanged.",
+    );
+  for (const row of s.slots) if (row.owner === user) delete row.owner;
+  if (index !== null) s.slots[index].owner = user;
 }
 export const date = (t: string) =>
   new Date(t).toLocaleDateString("en-GB", {
@@ -66,26 +85,7 @@ export const date = (t: string) =>
     month: "short",
     year: "numeric",
   });
-const clock = (d: Date) => d.toTimeString().slice(0, 5);
-export function range(row: Slot, m: number) {
-  const d = new Date(row.time);
-  return clock(d) + " – " + clock(new Date(+d + m * 60000));
-}
-export function reserve(s: Session, index: number | null): Session {
-  if (
-    s.closed ||
-    s.rank ||
-    (index !== null && (!s.slots[index] || s.slots[index].owner))
-  )
-    return s;
-  return {
-    ...s,
-    slots: s.slots.map((row, i) =>
-      i === index
-        ? { ...row, owner: "You" }
-        : row.owner === "You"
-          ? { time: row.time }
-          : row,
-    ),
-  };
-}
+export const clock = (t: string, offset = 0) =>
+  new Date(Date.parse(t) + offset * 60000).toTimeString().slice(0, 5);
+export const range = (r: Slot, m: number) =>
+  clock(r.time) + " – " + clock(r.time, m);

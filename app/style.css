@@ -570,3 +570,138 @@ input[type="checkbox"] {
     gap: 4px;
   }
 }
+.login {
+  width: min(430px, 92%);
+  margin: 12vh auto;
+}
+.login .brand {
+  justify-content: center;
+  margin-bottom: 24px;
+}
+.login .form {
+  padding: 32px;
+}
+.login p {
+  margin: -6px 0 6px;
+}
+.blank {
+  text-align: center;
+  padding: 12vh 20px;
+  margin-top: 26px;
+}
+.blank svg {
+  width: 44px;
+  height: 44px;
+  color: var(--green);
+  margin-bottom: 14px;
+}
+.host,
+aside {
+  padding: 16px;
+  margin-bottom: 16px;
+}
+.host button {
+  white-space: nowrap;
+}
+.host textarea {
+  margin: 14px 0;
+}
+.share {
+  flex: 1;
+  min-width: min(270px, 100%);
+}
+.share input[readonly] {
+  margin: 0;
+  min-width: 0;
+  background: #f7f9fb;
+  font-size: 14px;
+}
+aside {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  border-radius: 9px;
+  border: 1px solid #e7cf85;
+  background: #fff7db;
+  color: #674614;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  margin-top: 14px;
+  position: sticky;
+  top: 0;
+  z-index: 3;
+  max-height: 28vh;
+  overflow: auto;
+}
+aside svg {
+  margin-top: 4px;
+}
+.error {
+  position: sticky;
+  top: 0;
+  z-index: 5;
+  background: #fff0eb;
+  color: #972d17;
+  padding: 12px;
+  margin-bottom: 12px;
+}
+th:first-child {
+  white-space: nowrap;
+  overflow-wrap: normal;
+  padding-inline: 3px;
+  width: 54px;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+.gap td,
+.gap th {
+  background: #f3f6fa;
+  text-align: left;
+  color: #516078;
+  font-size: 13px;
+  height: 36px;
+}
+td button {
+  padding-inline: 8px;
+}
+.bar,
+.toolbar,
+.entry,
+.meta,
+.host {
+  overflow-wrap: anywhere;
+}
+@media (max-width: 600px) {
+  tr:not(.letters) th:first-child {
+    display: table-cell;
+    width: 32px;
+  }
+  td:nth-child(2) {
+    font-variant-numeric: tabular-nums;
+    padding: 2px;
+  }
+  td:last-child,
+  th:last-child {
+    width: 24%;
+  }
+  td .tag {
+    font-size: 11px;
+  }
+  .profile {
+    gap: 5px;
+    font-size: 12px;
+  }
+  .profile button {
+    padding: 6px;
+  }
+  nav {
+    justify-content: flex-start;
+    gap: 20px;
+  }
+  .host {
+    padding: 10px;
+  }
+  .host button {
+    padding: 8px;
+  }
+}

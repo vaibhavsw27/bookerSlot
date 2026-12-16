@@ -7,7 +7,8 @@
     "build": "next build --webpack",
     "start": "next start",
     "check": "tsc --noEmit",
-    "test": "node --test tests/*.mjs"
+    "test": "node --test tests/booking.mjs",
+    "test:integration": "node tests/integration.mjs"
   },
   "dependencies": {
     "lucide-react": "^1.93.0",

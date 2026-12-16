@@ -1,0 +1,234 @@
+import { NextRequest, NextResponse } from "next/server";
+import { DatabaseSync } from "node:sqlite";
+import { randomUUID } from "node:crypto";
+import { build, check, reserve, type Meeting, type View } from "../model";
+export const runtime = "nodejs";
+type RecordData = Meeting & {
+  joined?: string[];
+  roster: string[];
+  groups: Record<string, string>;
+  prefs: Record<string, number[]>;
+};
+const accounts = new Map([
+  ["vaibhav", "Host@123"],
+  ["student1", "Slot@101"],
+  ["student2", "Slot@102"],
+]);
+const cookie = "bookerslot_local";
+function present(s: RecordData, user: string): View {
+  const { roster, groups, prefs, joined, ...rest } = s;
+  const admin = s.host === user;
+  return {
+    ...rest,
+    admin,
+    choices: prefs[user] || [],
+    number: groups[user],
+    submitted: Object.keys(prefs).length,
+    slots: s.slots.map((r) => ({
+      ...r,
+      owner: !r.owner
+        ? undefined
+        : r.owner === user
+          ? "You"
+          : admin || s.visible
+            ? groups[r.owner]
+              ? "Group " + groups[r.owner]
+              : r.owner
+            : "Private",
+    })),
+  };
+}
+function clean(v: unknown, max = 100) {
+  check(typeof v === "string" && v.trim().length <= max);
+  return v.trim();
+}
+function update(s: RecordData, user: string, d: Record<string, unknown>) {
+  const i = Number(d.index),
+    admin = user === s.host;
+  if (["book", "cancel", "rank"].includes(String(d.action))) {
+    check(!s.closed, "Booking changes are closed.");
+    if (s.group && !s.groups[user] && d.action !== "cancel") {
+      const n = Number(d.number);
+      check(
+        Number.isInteger(n) && n > 0 && n <= 999999,
+        "Enter a valid group number.",
+      );
+      check(
+        !Object.values(s.groups).includes(String(n)),
+        "This group already has a representative.",
+      );
+      s.groups[user] = String(n);
+    }
+    if (d.action === "rank") {
+      const p = d.choices;
+      check(
+        s.rank &&
+          Array.isArray(p) &&
+          p.length > 0 &&
+          p.length <= 3 &&
+          new Set(p).size === p.length &&
+          p.every((x) => Number.isInteger(x) && s.slots[x]),
+        "Choose up to three times.",
+      );
+      s.prefs[user] = p;
+    } else reserve(s, user, d.action === "cancel" ? null : i);
+    return;
+  }
+  check(admin, "Host access required.");
+  if (d.action === "announce") s.notice = clean(d.notice, 500);
+  else if (d.action === "pause") s.paused = !s.paused;
+  else if (d.action === "queue") {
+    const row = s.slots[i],
+      status = d.status;
+    check(row?.owner && Number.isInteger(i) && !s.rank);
+    check(
+      status === "Live" ||
+        status === "Done" ||
+        status === "Skipped" ||
+        status === "Waiting",
+    );
+    if (status === "Live")
+      check(
+        !s.paused && !s.slots.some((r) => r.status === "Live"),
+        "Resume the queue or finish the current meeting first.",
+      );
+    s.closed = true;
+    row.status = status === "Waiting" ? undefined : status;
+  } else throw Error("Unknown action.");
+}
+export async function POST(req: NextRequest) {
+  const host = req.headers.get("host");
+  if (
+    !/^(localhost|127\.0\.0\.1)(:\d+)?$/.test(host || "") ||
+    req.headers.get("origin") !== "http://" + host ||
+    req.headers.get("content-type") !== "application/json"
+  )
+    return NextResponse.json({ error: "Local access only." }, { status: 403 });
+  const d = await req.json();
+  const db = new DatabaseSync(process.env.BOOKERSLOT_DB || "bookerslot.db");
+  try {
+    db.exec(
+      "PRAGMA busy_timeout=4000; CREATE TABLE IF NOT EXISTS meetings(id TEXT PRIMARY KEY, data TEXT NOT NULL); CREATE TABLE IF NOT EXISTS sessions(token TEXT PRIMARY KEY, user TEXT, expires INTEGER); BEGIN IMMEDIATE",
+    );
+    let token = req.cookies.get(cookie)?.value || "";
+    let user =
+      (db
+        .prepare("SELECT user FROM sessions WHERE token=? AND expires>?")
+        .get(token, Date.now())?.user as string) || "";
+    const action = d.action;
+    if (action === "login" || action === "logout") {
+      db.prepare("DELETE FROM sessions WHERE token=? OR expires<=?").run(
+        token,
+        Date.now(),
+      );
+      user = "";
+      token = "";
+      if (action === "login") {
+        user = clean(d.user).toLowerCase();
+        check(
+          accounts.has(user) && accounts.get(user) === d.password,
+          "Incorrect user ID or password.",
+        );
+        token = randomUUID();
+        db.prepare("INSERT INTO sessions VALUES(?,?,?)").run(
+          token,
+          user,
+          Date.now() + 86400000,
+        );
+      }
+    }
+    const meetings: View[] = [];
+    let created = "";
+    if (user) {
+      if (action === "create") {
+        const roster = clean(d.roster, 10000)
+          .toLowerCase()
+          .split(/[\s,]+/)
+          .filter(Boolean);
+        check(
+          roster.every((u) => accounts.has(u)),
+          "Use existing local user IDs in the invite list.",
+        );
+        const s: RecordData = {
+          id: randomUUID(),
+          title: clean(d.title),
+          course: clean(d.course),
+          venue: clean(d.venue, 250),
+          host: user,
+          minutes: d.minutes,
+          slots: build(d.start, d.minutes, d.count, d.breaks),
+          visible: !!d.visible,
+          rank: !!d.rank,
+          group: !!d.group,
+          closed: false,
+          paused: false,
+          notice: "",
+          groups: {},
+          prefs: {},
+          roster,
+        };
+        check(s.title && s.venue, "Enter a title and location.");
+        created = s.id;
+        db.prepare("INSERT INTO meetings VALUES(?,?)").run(
+          s.id,
+          JSON.stringify(s),
+        );
+      }
+      let found = false;
+      for (const row of db
+        .prepare("SELECT data FROM meetings ORDER BY rowid DESC")
+        .all()) {
+        const s: RecordData = JSON.parse(String(row.data));
+        if (
+          s.host !== user &&
+          !s.roster.includes(user) &&
+          !s.joined?.includes(user) &&
+          (s.roster.length || s.id !== d.id)
+        )
+          continue;
+        if (s.id === d.id) {
+          found = true;
+          if (
+            !s.roster.length &&
+            user !== s.host &&
+            !s.joined?.includes(user)
+          ) {
+            s.joined = [...(s.joined || []), user];
+            db.prepare("UPDATE meetings SET data=? WHERE id=?").run(
+              JSON.stringify(s),
+              s.id,
+            );
+          }
+          if (!["state", "login", "create"].includes(action)) {
+            update(s, user, d);
+            db.prepare("UPDATE meetings SET data=? WHERE id=?").run(
+              JSON.stringify(s),
+              s.id,
+            );
+          }
+        }
+        meetings.push(present(s, user));
+      }
+      if (!["state", "login", "create"].includes(action))
+        check(found, "Meeting unavailable.");
+    }
+    db.exec("COMMIT");
+    const response = NextResponse.json({ user, meetings, created });
+    if (action === "login" || action === "logout")
+      response.cookies.set(cookie, token, {
+        httpOnly: true,
+        sameSite: "strict",
+        path: "/",
+        maxAge: user ? 86400 : 0,
+      });
+    return response;
+  } catch (e) {
+    db.exec("ROLLBACK");
+    return NextResponse.json(
+      { error: e instanceof Error ? e.message : "Unable to save." },
+      { status: 400 },
+    );
+  } finally {
+    db.close();
+  }
+}

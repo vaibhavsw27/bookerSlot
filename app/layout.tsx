@@ -1,8 +1,8 @@
 import "./style.css";
 export const metadata = {
   creator: "Vaibhav",
-  title: "bookerSlot | Demo schedule",
-  description: "Choose a demo time and manage your bookings.",
+  title: "BookerSlot | Meetings",
+  description: "Choose a meeting time and manage your bookings.",
 };
 export default function Layout({ children }: { children: React.ReactNode }) {
   return (
