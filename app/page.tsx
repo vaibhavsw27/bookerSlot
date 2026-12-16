@@ -13,6 +13,8 @@ import {
   Table2,
   LogOut,
   Video,
+  Trash2,
+  UserMinus,
 } from "lucide-react";
 import { date, range, clock, queueLabel, type View } from "./model";
 import Create from "./create";
@@ -229,45 +231,44 @@ export default function Home() {
                 .map((m) => {
                   const mine = m.slots.find((r) => r.owner === "You");
                   return (
-                    <a
-                      className="panel entry spread"
-                      key={m.id}
-                      href={"#" + m.id}
-                    >
-                      <div className="flex event">
-                        <div className="dateTile">
-                          <strong>
-                            {new Date((mine || m.slots[0]).time).getDate()}
-                          </strong>
-                          {new Date((mine || m.slots[0]).time).toLocaleString(
-                            "en-GB",
-                            { month: "short" },
-                          )}
+                    <article className="panel entry meetingRow" key={m.id}>
+                      <a className="spread" href={"#" + m.id}>
+                        <div className="flex event">
+                          <div className="dateTile">
+                            <strong>
+                              {new Date((mine || m.slots[0]).time).getDate()}
+                            </strong>
+                            {new Date((mine || m.slots[0]).time).toLocaleString(
+                              "en-GB",
+                              { month: "short" },
+                            )}
+                          </div>
+                          <div>
+                            <small>
+                              {m.admin ? "Hosting" : "Hosted by " + m.host}{" "}
+                              {m.course && " · " + m.course}
+                            </small>
+                            <h2>{m.title}</h2>
+                            <p>
+                              {date((mine || m.slots[0]).time)} · {m.venue}
+                            </p>
+                          </div>
                         </div>
-                        <div>
-                          <small>
-                            {m.admin ? "Hosting" : "Hosted by " + m.host}{" "}
-                            {m.course && " · " + m.course}
-                          </small>
-                          <h2>{m.title}</h2>
-                          <p>
-                            {date((mine || m.slots[0]).time)} · {m.venue}
-                          </p>
-                        </div>
-                      </div>
-                      <span className="flex">
-                        {mine
-                          ? "Confirmed · " + range(mine, m.minutes)
-                          : m.closed
-                            ? "View queue"
-                            : m.choices.length
-                              ? "Preferences saved"
-                              : m.admin
-                                ? "Manage meeting"
-                                : "Choose a time"}
-                        <ArrowRight />
-                      </span>
-                    </a>
+                        <span className="flex">
+                          {mine
+                            ? "Confirmed · " + range(mine, m.minutes)
+                            : m.closed
+                              ? "View queue"
+                              : m.choices.length
+                                ? "Preferences saved"
+                                : m.admin
+                                  ? "Manage meeting"
+                                  : "Choose a time"}
+                          <ArrowRight />
+                        </span>
+                      </a>
+                      <RemoveMeeting s={m} send={send} busy={busy} />
+                    </article>
                   );
                 })
             )}
@@ -275,6 +276,46 @@ export default function Home() {
         )}
       </main>
     </>
+  );
+}
+function RemoveMeeting({
+  s,
+  send,
+  busy,
+}: {
+  s: View;
+  send: Send;
+  busy: boolean;
+}) {
+  const label = s.admin
+    ? "Delete meeting"
+    : s.closed
+      ? "Hide meeting"
+      : "Leave meeting";
+  async function remove() {
+    const detail = s.admin
+      ? "This permanently deletes the schedule, bookings and invitations for everyone. This cannot be undone."
+      : s.closed
+        ? "This hides the meeting from your dashboard. Your booking and attendance record stay in the queue."
+        : "This removes the meeting from your dashboard and releases " +
+          (s.number ? "your group's" : "your") +
+          " booking and preferences. You can return using the original link.";
+    if (!confirm(label + " - " + s.title + "?\n\n" + detail)) return;
+    if (
+      await send(s.admin ? "delete" : "leave", { id: s.id, closed: s.closed })
+    )
+      location.hash = "";
+  }
+  return (
+    <button
+      className="removeMeeting"
+      disabled={busy}
+      onClick={remove}
+      aria-label={label + " - " + s.title}
+    >
+      {s.admin ? <Trash2 /> : <UserMinus />}
+      {label}
+    </button>
   );
 }
 function Schedule({ s, send, busy }: { s: View; send: Send; busy: boolean }) {
@@ -324,9 +365,12 @@ function Schedule({ s, send, busy }: { s: View; send: Send; busy: boolean }) {
   }
   return (
     <>
-      <a className="crumb" href="#">
-        ← My meetings
-      </a>
+      <div className="spread meetingActions">
+        <a className="crumb" href="#">
+          ← My meetings
+        </a>
+        <RemoveMeeting s={s} send={send} busy={busy} />
+      </div>
       <div className="spread">
         <h1>
           {s.course && s.course + " · "}

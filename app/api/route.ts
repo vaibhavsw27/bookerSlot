@@ -6,6 +6,7 @@ import { build, check, reserve, type Meeting, type View } from "../model";
 export const runtime = "nodejs";
 type RecordData = Meeting & {
   joined?: string[];
+  hidden?: string[];
   roster: string[];
   groups: Record<string, string>;
   prefs: Record<string, number[]>;
@@ -17,7 +18,7 @@ const accounts = new Map([
 ]);
 const cookie = "bookerslot_local";
 function present(s: RecordData, user: string): View {
-  const { roster, groups, prefs, joined, ...rest } = s;
+  const { roster, groups, prefs, joined, hidden, ...rest } = s;
   const admin = s.host === user;
   return {
     ...rest,
@@ -199,6 +200,30 @@ export async function POST(req: NextRequest) {
           continue;
         if (s.id === d.id) {
           found = true;
+          if (action === "delete") {
+            check(s.host === user, "Only the host can delete a meeting.");
+            db.prepare("DELETE FROM meetings WHERE id=?").run(s.id);
+            continue;
+          }
+          if (action === "leave") {
+            check(s.host !== user, "Hosts cannot leave their own meeting.");
+            check(
+              s.closed === d.closed,
+              "The queue changed. Review the meeting and try again.",
+            );
+            if (!s.closed) {
+              for (const slot of s.slots)
+                if (slot.owner === user) delete slot.owner;
+              delete s.prefs[user];
+              delete s.groups[user];
+            }
+            s.hidden = [...new Set([...(s.hidden || []), user])];
+            db.prepare("UPDATE meetings SET data=? WHERE id=?").run(
+              JSON.stringify(s),
+              s.id,
+            );
+            continue;
+          }
           if (
             !s.roster.length &&
             user !== s.host &&
@@ -212,13 +237,16 @@ export async function POST(req: NextRequest) {
           }
           if (!["state", "login", "create"].includes(action)) {
             update(s, user, d);
+            if (action === "book" || action === "rank")
+              s.hidden = s.hidden?.filter((u) => u !== user);
             db.prepare("UPDATE meetings SET data=? WHERE id=?").run(
               JSON.stringify(s),
               s.id,
             );
           }
         }
-        meetings.push(present(s, user));
+        if (!s.hidden?.includes(user) || s.id === d.id)
+          meetings.push(present(s, user));
       }
       if (!["state", "login", "create"].includes(action))
         check(found, "Meeting unavailable.");

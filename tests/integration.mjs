@@ -97,6 +97,33 @@ try {
   const open = await host("create", { ...form, roster: "" });
   assert.equal((await other("state", { id: open.created })).meetings.length, 1);
   assert.equal((await other("state")).meetings.length, 1);
+  assert.ok((await student("delete", { id })).error);
+  assert.ok((await host("leave", { id, closed: true })).error);
+  assert.ok((await student("leave", { id, closed: false })).error);
+  assert.equal(
+    (await student("leave", { id, closed: true })).meetings.length,
+    0,
+  );
+  assert.equal(
+    (await host("state")).meetings.find((m) => m.id === id).slots[11].owner,
+    "student1",
+  );
+  await other("book", { id: open.created, index: 4 });
+  assert.equal(
+    (await other("leave", { id: open.created, closed: false })).meetings.length,
+    0,
+  );
+  assert.equal((await other("state")).meetings.length, 0);
+  assert.equal(
+    (await host("state")).meetings.find((m) => m.id === open.created).slots[4]
+      .owner,
+    undefined,
+  );
+  await other("book", { id: open.created, index: 4 });
+  assert.equal((await other("state")).meetings.length, 1);
+  assert.equal((await host("delete", { id: open.created })).meetings.length, 1);
+  assert.equal((await other("state", { id: open.created })).meetings.length, 0);
+  assert.equal((await host("delete", { id })).meetings.length, 0);
   await student("logout");
   assert.equal((await student("state")).meetings.length, 0);
   console.log("Integration checks passed");

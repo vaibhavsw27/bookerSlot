@@ -1159,3 +1159,42 @@ textarea:focus-visible {
     display: none;
   }
 }
+.meetingRow {
+  display: flex;
+  gap: 18px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+.meetingRow > a {
+  flex: 1;
+  min-width: min(100%, 400px);
+}
+.removeMeeting {
+  background: transparent;
+  color: #a32824;
+  border: 1px solid transparent;
+  font-size: 13px;
+  white-space: nowrap;
+}
+.removeMeeting:hover {
+  color: #981e19;
+  background: #fff0ef;
+  border-color: #ffd8d4;
+}
+.meetingActions {
+  margin-bottom: 12px;
+}
+.meetingActions .crumb {
+  margin: 0;
+}
+@media (max-width: 650px) {
+  .meetingRow {
+    gap: 5px;
+  }
+  .meetingRow .removeMeeting {
+    margin-left: auto;
+  }
+  .meetingActions .removeMeeting {
+    padding-inline: 6px;
+  }
+}
