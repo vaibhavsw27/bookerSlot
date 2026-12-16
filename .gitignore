@@ -8,3 +8,5 @@ out/
 next-env.d.ts
 .vercel/
 *.log
+/prototype/
+/context.md
