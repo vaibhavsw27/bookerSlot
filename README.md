@@ -1,6 +1,6 @@
 # bookerSlot · Phase 1
 
-Next.js App Router, React and strict TypeScript. Use Node.js 24 or newer. From this directory run npm ci, then npm run dev. Visit http://localhost:3000. On Windows you can also double-click Start.cmd.
+Next.js App Router, React and strict TypeScript. Use Node.js 24 or newer. From this directory run npm ci, then npm run dev. Visit http://localhost:3000. On Windows you can also double-click Start.bat to start the server and open your browser. Start.cmd launches the same script.
 
 Run npm test for booking rules, npm run check for types, npm run build for production and npm start to serve the build.
 
