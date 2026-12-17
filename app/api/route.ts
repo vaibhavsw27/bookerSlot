@@ -11,12 +11,30 @@ type RecordData = Meeting & {
   groups: Record<string, string>;
   prefs: Record<string, number[]>;
 };
-const accounts = new Map([
-  ["vaibhav", "Host@123"],
-  ["student1", "Slot@101"],
-  ["student2", "Slot@102"],
-]);
-const cookie = "bookerslot_local";
+const accounts = new Map<string, string>(
+  Array.from(
+    { length: 10 },
+    (_, i) => ["student" + (i + 1), String(1001 + i)] as const,
+  ),
+);
+const cookie = "bookerslot_students_v2";
+
+// Keep the former local account's meetings accessible under its new ID.
+function normalizeAccount(s: RecordData) {
+  const rename = (id: string) => (id === "vaibhav" ? "student10" : id);
+  s.host = rename(s.host);
+  s.roster = s.roster.map(rename);
+  s.joined = s.joined?.map(rename);
+  s.hidden = s.hidden?.map(rename);
+  for (const slot of s.slots) if (slot.owner) slot.owner = rename(slot.owner);
+  for (const entries of [s.groups, s.prefs]) {
+    if (Object.hasOwn(entries, "vaibhav")) {
+      entries.student10 = entries.vaibhav;
+      delete entries.vaibhav;
+    }
+  }
+  return s;
+}
 function present(s: RecordData, user: string): View {
   const { roster, groups, prefs, joined, hidden, ...rest } = s;
   const admin = s.host === user;
@@ -117,6 +135,7 @@ export async function POST(req: NextRequest) {
       (db
         .prepare("SELECT user FROM sessions WHERE token=? AND expires>?")
         .get(token, Date.now())?.user as string) || "";
+    if (!accounts.has(user)) user = "";
     const action = d.action;
     if (action === "login" || action === "logout") {
       db.prepare("DELETE FROM sessions WHERE token=? OR expires<=?").run(
@@ -190,7 +209,7 @@ export async function POST(req: NextRequest) {
       for (const row of db
         .prepare("SELECT data FROM meetings ORDER BY rowid DESC")
         .all()) {
-        const s: RecordData = JSON.parse(String(row.data));
+        const s = normalizeAccount(JSON.parse(String(row.data)));
         if (
           s.host !== user &&
           !s.roster.includes(user) &&

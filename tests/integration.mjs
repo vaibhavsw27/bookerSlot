@@ -39,15 +39,26 @@ try {
   const host = client(),
     student = client(),
     other = client();
-  assert.ok(
-    (await host("login", { user: "vaibhav", password: "wrong" })).error,
-  );
+  assert.ok((await host("login", { user: "vaibhav", password: "1010" })).error);
   assert.deepEqual(
-    (await host("login", { user: "vaibhav", password: "Host@123" })).meetings,
+    (await host("login", { user: "student10", password: "1010" })).meetings,
     [],
   );
-  await student("login", { user: "student1", password: "Slot@101" });
-  await other("login", { user: "student2", password: "Slot@102" });
+  await student("login", { user: "student1", password: "1001" });
+  await other("login", { user: "student2", password: "1002" });
+  for (let n = 1; n <= 10; n++) {
+    const user = "student" + n;
+    assert.equal(
+      (await client()("login", { user, password: String(1000 + n) })).user,
+      user,
+    );
+  }
+  assert.ok(
+    (await client()("login", { user: "student11", password: "1011" })).error,
+  );
+  assert.ok(
+    (await client()("login", { user: "student1", password: "wrong" })).error,
+  );
   const form = {
     confirmed: true,
     meet: "https://meet.google.com/abc-defg-hij",
