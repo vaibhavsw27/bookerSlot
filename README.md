@@ -8,11 +8,6 @@ Use Node.js 24 or newer. On Windows double-click Start.bat. Alternatively run np
 ## Local accounts
 Use fictional details only. These shared credentials are for testing on one computer and provide no real identity verification.
 
-| User ID | Password |
-| --- | --- |
-| vaibhav | Host@123 |
-| student1 | Slot@101 |
-| student2 | Slot@102 |
 
 Sign in and schedule a meeting. Pick a date and start time separately. Add a room or Google Meet link, then enter one invitee ID per line. Review the sheet and use Add break beside any non-final slot. Edit the break duration to shift all later times. A draft is held in memory until Confirm & publish. Closing the page discards it. Publishing makes the meeting available in the app without sending email. Leave the invitation list empty to allow any signed-in account with the link. Only the creator can run the queue and pin, replace or remove the meeting announcement. All users, including the creator, can book. Starting or skipping closes changes for everyone. Ranked sessions collect preferences only.
 
