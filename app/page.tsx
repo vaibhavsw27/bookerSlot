@@ -51,6 +51,7 @@ function Notice({ s }: { s: View }) {
   ) : null;
 }
 export default function Home() {
+  const [filterBy, setFilterBy] = useState("All");
   const [data, set] = useState<Data>(),
     [route, go] = useState(""),
     [error, warn] = useState(""),
@@ -85,7 +86,11 @@ export default function Home() {
       if (write) warn("");
       else warn((old) => (old.startsWith("Connection") ? "" : old));
       if (result.created) location.hash = result.created;
-      if (action === "logout") location.hash = "";
+      if (action === "logout") {
+        setFilterBy("All");
+        location.hash = "";
+      }
+      if (result.created) setFilterBy("All");
       return !!result.user;
     } catch {
       warn("Connection interrupted. Check your schedule before retrying.");
@@ -141,24 +146,33 @@ export default function Home() {
   );
   if (!data)
     return <main className="wrap">{alert || "Opening BookerSlot…"}</main>;
-  if (!data.user)
+  if (!data.user && !data.local) {
+    const invited = route && route !== "new";
     return (
-      <main className="login">
-        <section className="welcome">
+      <main className="intro">
+        <div className="introTop">
           <Brand />
-          <CalendarArt />
-          <h2>Make time for everyone.</h2>
-          <p>Plan a session, pick a slot, and follow the queue.</p>
-        </section>
-        {!data.local ? (
-          <form className="panel form" method="post" action="/auth/google">
-            <h1>Welcome to BookerSlot</h1>
-            <p>
-              {route && route !== "new"
-                ? "Sign in with the Google account that received your invitation."
-                : "Sign in to schedule a meeting or find your bookings."}
-            </p>
+          <span>Created by Vaibhav</span>
+        </div>
+        <div className="introHero">
+          <form method="post" action="/auth/google">
             <input type="hidden" name="meeting" value={route} />
+            <h1>
+              {invited ? (
+                <>
+                  You have a <em>meeting link.</em>
+                </>
+              ) : (
+                <>
+                  Office hours and demos, <em>one slot at a time.</em>
+                </>
+              )}
+            </h1>
+            <p>
+              {invited
+                ? "Sign in with the Google account your host invited to see the schedule and choose a time."
+                : "Share one booking sheet with your class. Students choose a time and follow the queue as it moves."}
+            </p>
             {alert}
             {location.protocol === "https:" ||
             location.origin === "http://localhost:3000" ? (
@@ -191,48 +205,101 @@ export default function Home() {
                 Open localhost to sign in
               </a>
             )}
-            <small>
-              Use your invited email address to access private meetings.
-            </small>
           </form>
-        ) : (
-          <form
-            className="panel form"
-            onSubmit={(e) => {
-              e.preventDefault();
-              void send(
-                "login",
-                Object.fromEntries(new FormData(e.currentTarget)),
-              );
-            }}
-          >
-            <h1>Local test accounts</h1>
+          <div className="illustration" aria-hidden="true">
+            <div className="paper">
+              <div className="paperHead">
+                <CalendarDays />
+                Booking sheet
+              </div>
+              {["09:00", "09:15", "09:30", "09:45"].map((t, i) => (
+                <div key={t} className="paperRow">
+                  <b>{t}</b>
+                  <span />
+                  <i>{i === 1 && <CalendarCheck2 />}</i>
+                </div>
+              ))}
+            </div>
+            <div className="clockFace">
+              <Clock3 />
+            </div>
+            <div className="pin">
+              <Megaphone />
+            </div>
+          </div>
+        </div>
+        <section className="benefits" aria-label="How BookerSlot works">
+          <div>
+            <Table2 />
+            <h2>Create a sheet</h2>
             <p>
-              {route && route !== "new"
-                ? "Sign in to view this meeting."
-                : "Sign in to see your meetings."}
+              Set slot lengths, add breaks and share a room or Google Meet link.
             </p>
-            <label>
-              User ID
-              <input autoComplete="username" required name="user" />
-            </label>
-            <label>
-              Password
-              <input
-                required
-                type="password"
-                name="password"
-                autoComplete="current-password"
-              />
-            </label>
-            {alert}
-            <button className="primary" disabled={busy}>
-              Sign in <ArrowRight />
-            </button>
-          </form>
-        )}
+          </div>
+          <div>
+            <CalendarCheck2 />
+            <h2>Choose a time</h2>
+            <p>Compare open slots and move your booking if plans change.</p>
+          </div>
+          <div>
+            <Megaphone />
+            <h2>Follow the queue</h2>
+            <p>
+              Track your place in the queue and read updates from your host.
+            </p>
+          </div>
+        </section>
       </main>
     );
+  }
+  if (!data.user)
+    return (
+      <main className="login">
+        <section className="welcome">
+          <Brand />
+          <CalendarArt />
+          <h2>Make time for everyone.</h2>
+          <p>Plan a session, pick a slot, and follow the queue.</p>
+        </section>
+        <form
+          className="panel form"
+          onSubmit={(e) => {
+            e.preventDefault();
+            void send(
+              "login",
+              Object.fromEntries(new FormData(e.currentTarget)),
+            );
+          }}
+        >
+          <h1>Local test accounts</h1>
+          <p>
+            {route && route !== "new"
+              ? "Sign in to view this meeting."
+              : "Sign in to see your meetings."}
+          </p>
+          <label>
+            User ID
+            <input autoComplete="username" required name="user" />
+          </label>
+          <label>
+            Password
+            <input
+              required
+              type="password"
+              name="password"
+              autoComplete="current-password"
+            />
+          </label>
+          {alert}
+          <button className="primary" disabled={busy}>
+            Sign in <ArrowRight />
+          </button>
+        </form>
+      </main>
+    );
+  const filtered = data.meetings.filter(
+    (m) => filterBy === "All" || (filterBy === "Hosting" ? m.admin : !m.admin),
+  );
   const s = data.meetings.find((m) => m.id === route);
   return (
     <>
@@ -300,19 +367,43 @@ export default function Home() {
                 Schedule a meeting
               </a>
             </div>
-            {data.meetings.map((m) => (
+            {data.meetings.length > 0 && (
+              <div
+                className="meetingFilters"
+                role="group"
+                aria-label="Filter meetings"
+              >
+                {["All", "Hosting", "Invited"].map((label) => (
+                  <button
+                    key={label}
+                    aria-pressed={filterBy === label}
+                    onClick={() => setFilterBy(label)}
+                  >
+                    {label}
+                  </button>
+                ))}
+              </div>
+            )}
+            {filtered.map((m) => (
               <Notice key={m.id} s={m} />
             ))}
-            {!data.meetings.length ? (
+            {!filtered.length ? (
               <section className="panel blank">
                 <CalendarArt />
-                <h2>Your calendar is clear</h2>
+                <h2>
+                  {filterBy === "All"
+                    ? "Your calendar is clear"
+                    : filterBy === "Hosting"
+                      ? "You are not hosting any meetings"
+                      : "No invitations yet"}
+                </h2>
                 <p>
-                  Schedule a meeting or open an invitation link to get started.
+                  Host office hours or a demo, or open a meeting link from your
+                  instructor.
                 </p>
               </section>
             ) : (
-              [...data.meetings]
+              [...filtered]
                 .sort((a, b) => a.slots[0].time.localeCompare(b.slots[0].time))
                 .map((m) => {
                   const mine = m.slots.find((r) => r.owner === "You");
@@ -336,11 +427,13 @@ export default function Home() {
                             </small>
                             <h2>{m.title}</h2>
                             <p>
-                              {date((mine || m.slots[0]).time)} · {m.venue}
+                              {date((mine || m.slots[0]).time)} ·{" "}
+                              {clock((mine || m.slots[0]).time)}
+                              {m.venue && " · " + m.venue}
                             </p>
                           </div>
                         </div>
-                        <span className="flex">
+                        <span className="flex rowAction">
                           {mine
                             ? "Confirmed · " + range(mine, m.minutes)
                             : m.closed
@@ -675,6 +768,9 @@ function Schedule({ s, send, busy }: { s: View; send: Send; busy: boolean }) {
                             </small>
                           )}
                           {time(i)}
+                          {r.owner && (
+                            <small className="mobileOwner">{r.owner}</small>
+                          )}
                         </td>
                         <td>{r.owner || "—"}</td>
                         <td>

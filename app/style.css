@@ -1225,3 +1225,318 @@ textarea:focus-visible {
     max-width: 80px;
   }
 }
+
+/* Public introduction */
+body:has(.intro) {
+  background: #fff;
+}
+.intro {
+  width: min(1120px, 89%);
+  margin: auto;
+  color: #152947;
+}
+.introTop,
+.introHero,
+.paperHead,
+.paperRow,
+.meetingFilters {
+  display: flex;
+  align-items: center;
+}
+.introTop {
+  justify-content: space-between;
+  padding: 28px 0;
+  border-bottom: 1px solid #e7ecf3;
+}
+.introTop > span {
+  color: var(--muted);
+  font-size: 14px;
+}
+.introHero {
+  gap: 6%;
+  padding: clamp(48px, 8vh, 105px) 0;
+}
+.introHero form {
+  flex: 1;
+}
+.intro h1 {
+  font-size: clamp(44px, 4.6vw, 68px);
+  line-height: 1.07;
+  letter-spacing: -0.052em;
+  font-weight: 650;
+  text-wrap: balance;
+}
+.intro em {
+  color: #175ddc;
+  font-style: normal;
+}
+.intro form p {
+  font-size: clamp(17px, 1.4vw, 20px);
+  max-width: 470px;
+  line-height: 1.55;
+  margin: 24px 0 30px;
+  color: #50627b;
+}
+.intro .googleSign {
+  background: #145bdb;
+  color: white;
+  border: 0;
+  padding: 6px 25px 6px 7px;
+  min-height: 54px;
+  font-weight: 600;
+  font-size: 16px;
+  box-shadow: 0 4px 10px #134baf20;
+}
+.intro .googleSign:hover {
+  background: #174da7;
+}
+.intro .googleSign svg {
+  background: white;
+  padding: 10px;
+  border-radius: 50%;
+  width: 40px;
+  height: 40px;
+}
+.illustration {
+  width: 44%;
+  aspect-ratio: 1.18;
+  position: relative;
+  display: grid;
+  place-items: center;
+  background:
+    radial-gradient(#bfd5f6 1px, transparent 1.4px) 0 0/19px 19px,
+    #eaf3ff;
+  border-radius: 36px;
+  container-type: inline-size;
+}
+.paper {
+  width: 69%;
+  background: white;
+  transform: rotate(-6deg);
+  border-radius: 4cqw;
+  overflow: hidden;
+  box-shadow:
+    0 3cqw 6cqw #20428c25,
+    0 0 0 1px #d3e4fa;
+}
+.paperHead {
+  background: #2065e4;
+  color: white;
+  gap: 3cqw;
+  font-size: 4.4cqw;
+  padding: 4cqw 6cqw;
+  font-weight: 600;
+}
+.paperHead svg {
+  width: 6cqw;
+  height: 6cqw;
+}
+.paperRow {
+  padding: 0 5cqw;
+  height: 12cqw;
+  border-bottom: 1px solid #e0e9f7;
+  gap: 5cqw;
+  font-size: 3.4cqw;
+  font-variant-numeric: tabular-nums;
+}
+.paperRow span {
+  background: #dee8f7;
+  height: 2.6cqw;
+  border-radius: 2cqw;
+  width: 24cqw;
+}
+.paperRow i {
+  background: transparent;
+  margin-left: auto;
+  width: 5cqw;
+  height: 5cqw;
+  border: 1.5px solid #bbcee3;
+  border-radius: 50%;
+}
+.paperRow:nth-child(3) {
+  background: #def7ed;
+  color: #09684e;
+}
+.paperRow:nth-child(3) span {
+  background: #7fd5b6;
+}
+.paperRow:nth-child(3) i {
+  border: 0;
+}
+.paperRow svg {
+  width: 5cqw;
+  height: 5cqw;
+}
+.clockFace,
+.pin {
+  position: absolute;
+  display: grid;
+  place-items: center;
+  background: #ffcf55;
+  right: 7%;
+  bottom: 12%;
+  border-radius: 50%;
+  width: 23%;
+  aspect-ratio: 1;
+  box-shadow: 0 2cqw 4cqw #25355820;
+}
+.clockFace svg,
+.pin svg {
+  height: 74%;
+  width: 74%;
+  stroke-width: 1.65;
+}
+.pin {
+  background: #fbac98;
+  left: 2%;
+  top: 12%;
+  width: 16%;
+  border-radius: 28%;
+  transform: rotate(-13deg);
+}
+.pin svg {
+  width: 59%;
+  height: 59%;
+}
+.benefits {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 6%;
+  border-top: 1px solid #e4ebf4;
+  padding: 36px 0 50px;
+}
+.benefits svg {
+  width: 42px;
+  height: 42px;
+  padding: 10px;
+  border-radius: 14px;
+  background: #e6efff;
+  color: #1859c9;
+}
+.benefits div:nth-child(2) svg {
+  background: #dcf6ed;
+  color: #067350;
+}
+.benefits div:last-child svg {
+  background: #fff1d0;
+  color: #935400;
+}
+.benefits h2 {
+  margin: 10px 0 5px;
+  font-size: 19px;
+  letter-spacing: -0.45px;
+}
+.benefits p {
+  color: #54657b;
+  font-size: 15px;
+  max-width: 32ch;
+}
+.meetingFilters {
+  gap: 6px;
+  margin: 22px 0 14px;
+}
+.meetingFilters button {
+  border: 1px solid var(--line);
+  background: white;
+  padding: 8px 17px;
+  color: var(--muted);
+}
+.meetingFilters button[aria-pressed="true"] {
+  background: #dceaff;
+  border-color: #c4dafa;
+  color: #0b4cb2;
+}
+.meetingRow .rowAction {
+  color: var(--blue);
+  font-weight: 600;
+}
+.meetingRow .event,
+.meetingRow .event > div:last-child {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.meetingRow .event .dateTile {
+  flex-shrink: 0;
+}
+.sheet tbody tr:hover {
+  background: #f4f8ff;
+}
+:focus-visible {
+  outline: 3px solid #2e72e4;
+  outline-offset: 3px;
+}
+@media (max-width: 760px) {
+  .introTop {
+    padding: 18px 0;
+  }
+  .introTop > span {
+    font-size: 12px;
+  }
+  .introHero {
+    flex-direction: column;
+    padding: 36px 0 28px;
+    gap: 30px;
+  }
+  .intro h1 {
+    font-size: clamp(35px, 9.4vw, 50px);
+  }
+  .intro form p {
+    margin: 16px 0 22px;
+    font-size: 16px;
+  }
+  .illustration {
+    width: min(100%, 400px);
+    aspect-ratio: 1.65;
+    border-radius: 24px;
+  }
+  .paper {
+    width: 65%;
+    transform: scale(0.8) rotate(-6deg);
+  }
+  .intro .googleSign {
+    width: 100%;
+    justify-content: center;
+  }
+  .benefits {
+    grid-template-columns: 1fr;
+    gap: 24px;
+    padding: 26px 0;
+  }
+  .benefits div {
+    display: grid;
+    grid-template-columns: 42px 1fr;
+    column-gap: 15px;
+  }
+  .benefits svg {
+    grid-row: 1/3;
+  }
+  .benefits h2 {
+    margin: 0 0 4px;
+  }
+  .benefits p {
+    max-width: none;
+  }
+  .meetingRow .rowAction {
+    font-size: 14px;
+  }
+}
+
+.mobileOwner {
+  display: none;
+}
+@media (max-width: 600px) {
+  .mobileOwner {
+    display: block;
+    white-space: normal;
+    overflow-wrap: anywhere;
+    font-size: 11px;
+    font-weight: 400;
+    color: #435a77;
+  }
+  .sheet td:nth-child(2) {
+    padding: 5px 3px;
+  }
+  .sheet td button {
+    min-height: 32px;
+  }
+}
