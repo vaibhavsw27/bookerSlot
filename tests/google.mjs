@@ -17,7 +17,7 @@ const server = spawn(
     String(port),
   ],
   {
-    env: { ...process.env, BOOKERSLOT_GOOGLE_DB: ":memory:" },
+    env: { ...process.env, BOOKERSLOT_LOCAL: "0" },
     stdio: ["ignore", "pipe", "inherit"],
   },
 );
@@ -109,7 +109,7 @@ try {
   );
   assert.equal(session.user, "user@example.org");
   assert.equal(session.identity.name, "Fixture");
-  const create = async (roster) =>
+  const create = async (roster, options = {}) =>
     JSON.parse(
       (
         await call(
@@ -125,12 +125,58 @@ try {
             breaks: [],
             start: "2027-02-01T10:00Z",
             roster,
+            ...options,
           }),
         )
       ).data,
     );
   assert.ok((await create("student1")).error);
-  assert.ok((await create("invitee@example.edu")).created);
+  const published = await create("invitee@example.edu");
+  let id = published.created;
+  assert.ok(id, published.error);
+  const perform = async (action, fields = {}) => {
+    const result = JSON.parse(
+      (await call("/api", JSON.stringify({ action, id, ...fields }))).data,
+    );
+    assert.equal(result.error, undefined);
+    return result.meetings.find((m) => m.id === id);
+  };
+  assert.equal((await perform("book", { index: 0 })).slots[0].owner, "You");
+  assert.equal(
+    (await perform("book", { index: 1, currentIndex: 0 })).slots[1].owner,
+    "You",
+  );
+  assert.ok(!(await perform("cancel", { currentIndex: 1 })).slots[1].owner);
+  assert.equal(
+    (await perform("announce", { notice: "Ready" })).notice,
+    "Ready",
+  );
+  await perform("book", { index: 0 });
+  assert.equal(
+    (await perform("queue", { index: 0, status: "Live" })).closed,
+    true,
+  );
+  assert.equal((await perform("pause", { paused: false })).paused, true);
+  await perform("pause", { paused: true });
+  await perform("queue", { index: 0, status: "Done" });
+  assert.equal(await perform("delete"), undefined);
+  console.log(
+    "PostgreSQL publishing, bookings, announcements, queue and deletion passed.",
+  );
+  const ranked = await create("", {
+    group: true,
+    rank: true,
+    breaks: [{ after: 1, length: 15 }],
+    meet: "https://meet.google.com/abc-defg-hij",
+  });
+  id = ranked.created;
+  assert.ok(id, ranked.error);
+  const sheet = await perform("rank", { choices: [2, 0], number: "8" });
+  assert.deepEqual(sheet.choices, [2, 0]);
+  assert.equal(sheet.number, "8");
+  assert.equal(sheet.slots[0].gap, 15);
+  assert.equal(sheet.meet, "https://meet.google.com/abc-defg-hij");
+  await perform("delete");
   const logout = await call("/api", JSON.stringify({ action: "logout" }));
   assert.ok(
     logout.headers["set-cookie"].some((v) => v.startsWith("bs-google=;")),

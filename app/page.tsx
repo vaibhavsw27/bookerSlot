@@ -115,14 +115,25 @@ export default function Home() {
       );
     }
     window.addEventListener("hashchange", navigate);
-    const timer = setInterval(() => {
-      if (!document.hidden) void send("state");
-    }, 3000);
+    return () => window.removeEventListener("hashchange", navigate);
+  }, []);
+  const signedIn = !!data?.user;
+  useEffect(() => {
+    if (data && !signedIn) return;
+    let refreshing = false;
+    const timer = setInterval(
+      async () => {
+        if (document.hidden || refreshing) return;
+        refreshing = true;
+        await send("state");
+        refreshing = false;
+      },
+      data?.local ? 3000 : route && route !== "new" ? 5000 : 30000,
+    );
     return () => {
       clearInterval(timer);
-      window.removeEventListener("hashchange", navigate);
     };
-  }, []);
+  }, [signedIn, data?.local, route]);
   const alert = error && (
     <p className="error" role="alert">
       {error}
@@ -422,7 +433,9 @@ function Schedule({ s, send, busy }: { s: View; send: Send; busy: boolean }) {
     text: string,
   ) {
     say("");
-    if (await send(action, fields)) {
+    if (
+      await send(action, { ...fields, currentIndex: mine, paused: s.paused })
+    ) {
       select(null);
       say(text);
       return true;
@@ -524,7 +537,10 @@ function Schedule({ s, send, busy }: { s: View; send: Send; busy: boolean }) {
               {editing ? "Close" : s.notice ? "Edit announcement" : "Announce"}
             </button>
             {!s.rank && (
-              <button disabled={busy} onClick={() => act("pause", {}, "")}>
+              <button
+                disabled={busy || !s.closed}
+                onClick={() => act("pause", {}, "")}
+              >
                 {s.paused ? "Resume queue" : "Pause queue"}
               </button>
             )}
