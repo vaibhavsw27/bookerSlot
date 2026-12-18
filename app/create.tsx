@@ -29,10 +29,11 @@ type Draft = {
   rank: boolean;
 };
 type Props = {
+  local: boolean;
   send: (action: string, fields: Record<string, unknown>) => Promise<boolean>;
   busy: boolean;
 };
-export default function Create({ send, busy }: Props) {
+export default function Create({ send, busy, local }: Props) {
   const [draft, setDraft] = useState<Draft>(),
     [gaps, setGaps] = useState<Record<number, number>>({}),
     [error, setError] = useState("");
@@ -210,12 +211,17 @@ export default function Create({ send, busy }: Props) {
             Who can book?
           </h2>
           <label>
-            Invite user IDs <small>· One per line</small>
+            {local ? "Invite user IDs" : "Invite by Google account email"}{" "}
+            <small>· One per line</small>
             <textarea
               name="roster"
               maxLength={10000}
               rows={3}
-              placeholder={"student1\nstudent2"}
+              placeholder={
+                local
+                  ? "student1\nstudent2"
+                  : "alex@example.edu\nsam@example.edu"
+              }
             />
           </label>
           <small>Leave blank to let anyone signed in with the link join.</small>
@@ -225,8 +231,8 @@ export default function Create({ send, busy }: Props) {
               Booking options
             </summary>
             <label>
-              <input type="checkbox" name="visible" /> Show participant IDs to
-              attendees
+              <input type="checkbox" name="visible" /> Show participant{" "}
+              {local ? "IDs" : "email addresses"} to attendees
             </label>
             <label>
               <input type="checkbox" name="group" /> One booking per group
@@ -399,7 +405,13 @@ export default function Create({ send, busy }: Props) {
             <small>
               {draft.group ? "Groups" : "Individuals"} ·{" "}
               {draft.rank ? "Ranked preferences" : "First come, first served"} ·{" "}
-              {draft.visible ? "Public IDs" : "Private IDs"}
+              {draft.visible
+                ? local
+                  ? "Visible IDs"
+                  : "Visible emails"
+                : local
+                  ? "Private IDs"
+                  : "Private emails"}
             </small>
             <hr />
             <p>

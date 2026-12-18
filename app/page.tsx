@@ -18,7 +18,13 @@ import {
 } from "lucide-react";
 import { date, range, clock, queueLabel, type View } from "./model";
 import Create from "./create";
-type Data = { user: string; meetings: View[]; created: string };
+type Data = {
+  local: boolean;
+  identity?: { name: string; email: string; picture: string };
+  user: string;
+  meetings: View[];
+  created: string;
+};
 type Send = (
   action: string,
   fields?: Record<string, unknown>,
@@ -99,6 +105,15 @@ export default function Home() {
       void send("state");
     }
     navigate();
+    const reason = new URLSearchParams(location.search).get("auth");
+    if (reason) {
+      history.replaceState(null, "", location.pathname + location.hash);
+      warn(
+        reason === "configuration"
+          ? "Google sign-in is not configured. Check .env.local and restart BookerSlot."
+          : "Google sign-in was cancelled or could not be verified. Try again with a verified Google account.",
+      );
+    }
     window.addEventListener("hashchange", navigate);
     const timer = setInterval(() => {
       if (!document.hidden) void send("state");
@@ -124,40 +139,86 @@ export default function Home() {
           <h2>Make time for everyone.</h2>
           <p>Plan a session, pick a slot, and follow the queue.</p>
         </section>
-        <form
-          className="panel form"
-          onSubmit={(e) => {
-            e.preventDefault();
-            void send(
-              "login",
-              Object.fromEntries(new FormData(e.currentTarget)),
-            );
-          }}
-        >
-          <h1>Welcome back</h1>
-          <p>
-            {route && route !== "new"
-              ? "Sign in to view this meeting."
-              : "Sign in to see your meetings."}
-          </p>
-          <label>
-            User ID
-            <input autoComplete="username" required name="user" />
-          </label>
-          <label>
-            Password
-            <input
-              required
-              type="password"
-              name="password"
-              autoComplete="current-password"
-            />
-          </label>
-          {alert}
-          <button className="primary" disabled={busy}>
-            Sign in <ArrowRight />
-          </button>
-        </form>
+        {!data.local ? (
+          <form className="panel form" method="post" action="/auth/google">
+            <h1>Welcome to BookerSlot</h1>
+            <p>
+              {route && route !== "new"
+                ? "Sign in with the Google account that received your invitation."
+                : "Sign in to schedule a meeting or find your bookings."}
+            </p>
+            <input type="hidden" name="meeting" value={route} />
+            {alert}
+            {location.origin === "http://localhost:3000" ? (
+              <button className="googleSign">
+                <svg viewBox="0 0 24 24" aria-hidden="true">
+                  <path
+                    fill="#4285F4"
+                    d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92a5.06 5.06 0 0 1-2.2 3.32v2.76h3.57c2.09-1.92 3.27-4.75 3.27-8.09z"
+                  />
+                  <path
+                    fill="#34A853"
+                    d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.76c-.98.66-2.23 1.05-3.71 1.05-2.86 0-5.29-1.93-6.16-4.53H2.15v2.84A11 11 0 0 0 12 23z"
+                  />
+                  <path
+                    fill="#FBBC05"
+                    d="M5.84 14.09a6.6 6.6 0 0 1 0-4.18V7.07H2.15a11 11 0 0 0 0 9.86z"
+                  />
+                  <path
+                    fill="#EA4335"
+                    d="M12 6.38c1.62 0 3.06.56 4.2 1.64l3.15-3.15A10.6 10.6 0 0 0 12 1a11 11 0 0 0-9.85 6.07l3.69 2.84C6.71 8.31 9.14 6.38 12 6.38z"
+                  />
+                </svg>
+                Continue with Google
+              </button>
+            ) : (
+              <a
+                className="button"
+                href={"http://localhost:3000/" + location.hash}
+              >
+                Open localhost to sign in
+              </a>
+            )}
+            <small>
+              Use your invited email address to access private meetings.
+            </small>
+          </form>
+        ) : (
+          <form
+            className="panel form"
+            onSubmit={(e) => {
+              e.preventDefault();
+              void send(
+                "login",
+                Object.fromEntries(new FormData(e.currentTarget)),
+              );
+            }}
+          >
+            <h1>Local test accounts</h1>
+            <p>
+              {route && route !== "new"
+                ? "Sign in to view this meeting."
+                : "Sign in to see your meetings."}
+            </p>
+            <label>
+              User ID
+              <input autoComplete="username" required name="user" />
+            </label>
+            <label>
+              Password
+              <input
+                required
+                type="password"
+                name="password"
+                autoComplete="current-password"
+              />
+            </label>
+            {alert}
+            <button className="primary" disabled={busy}>
+              Sign in <ArrowRight />
+            </button>
+          </form>
+        )}
       </main>
     );
   const s = data.meetings.find((m) => m.id === route);
@@ -175,8 +236,18 @@ export default function Home() {
             </a>
           </nav>
           <div className="profile">
-            <b>{data.user[0].toUpperCase()}</b>
-            {data.user}
+            {data.identity?.picture ? (
+              <img
+                src={data.identity.picture}
+                alt=""
+                width="36"
+                height="36"
+                referrerPolicy="no-referrer"
+              />
+            ) : (
+              <b>{data.user[0].toUpperCase()}</b>
+            )}
+            <span title={data.user}>{data.identity?.name || data.user}</span>
             <button
               onClick={() => send("logout")}
               aria-label="Sign out"
@@ -190,14 +261,15 @@ export default function Home() {
       <main className="wrap">
         {alert}
         {route === "new" ? (
-          <Create send={send} busy={busy} />
+          <Create local={data.local} send={send} busy={busy} />
         ) : route ? (
           s ? (
             <Schedule key={s.id + data.user} s={s} send={send} busy={busy} />
           ) : (
             <section className="panel form">
               <h2>Meeting unavailable</h2>Check the link or ask the host to
-              invite your user ID.<a href="#">← My meetings</a>
+              invite your {data.local ? "user ID" : "Google email address"}.
+              <a href="#">← My meetings</a>
             </section>
           )
         ) : (
@@ -205,7 +277,9 @@ export default function Home() {
             <div className="spread">
               <div>
                 <p className="hello">
-                  Hi, {data.user[0].toUpperCase() + data.user.slice(1)}
+                  Hi,{" "}
+                  {data.identity?.name ||
+                    data.user[0].toUpperCase() + data.user.slice(1)}
                 </p>
                 <h1>My meetings</h1>
               </div>

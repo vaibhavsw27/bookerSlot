@@ -1,3 +1,4 @@
+import { authClient, profile, localMode, clearSession } from "../auth/server";
 import { validMeet } from "../model";
 import { NextRequest, NextResponse } from "next/server";
 import { DatabaseSync } from "node:sqlite";
@@ -125,37 +126,93 @@ export async function POST(req: NextRequest) {
   )
     return NextResponse.json({ error: "Local access only." }, { status: 403 });
   const d = await req.json();
-  const db = new DatabaseSync(process.env.BOOKERSLOT_DB || "bookerslot.db");
+
+  const action = d.action;
+  let identity: ReturnType<typeof profile> = null;
+  if (!localMode) {
+    const guest = () =>
+      NextResponse.json(
+        { user: "", meetings: [], created: "", local: false },
+        { headers: { "Cache-Control": "private, no-store" } },
+      );
+    if (action === "login")
+      return NextResponse.json(
+        { error: "Use Google to sign in." },
+        { status: 403 },
+      );
+    if (action === "logout") {
+      try {
+        const client = await authClient();
+        await client.auth.signOut({ scope: "local" });
+      } catch {}
+      await clearSession();
+      return guest();
+    }
+    if (!req.cookies.getAll().some((c) => /^bs-google(?:\.\d+)?$/.test(c.name)))
+      return guest();
+    try {
+      const client = await authClient();
+      const { data, error } = await client.auth.getUser();
+      if (
+        error &&
+        (!error.status || error.status >= 500 || error.status === 429)
+      )
+        throw error;
+      identity = profile(data.user);
+      if (!identity) {
+        await clearSession();
+        return guest();
+      }
+    } catch {
+      return NextResponse.json(
+        {
+          error:
+            "Could not verify your Google session. Check your connection and retry.",
+        },
+        { status: 503 },
+      );
+    }
+  }
+  const db = new DatabaseSync(
+    localMode
+      ? process.env.BOOKERSLOT_DB || "bookerslot.db"
+      : process.env.BOOKERSLOT_GOOGLE_DB || "bookerslot-google.db",
+  );
+
   try {
     db.exec(
       "PRAGMA busy_timeout=4000; CREATE TABLE IF NOT EXISTS meetings(id TEXT PRIMARY KEY, data TEXT NOT NULL); CREATE TABLE IF NOT EXISTS sessions(token TEXT PRIMARY KEY, user TEXT, expires INTEGER); BEGIN IMMEDIATE",
     );
-    let token = req.cookies.get(cookie)?.value || "";
-    let user =
-      (db
-        .prepare("SELECT user FROM sessions WHERE token=? AND expires>?")
-        .get(token, Date.now())?.user as string) || "";
-    if (!accounts.has(user)) user = "";
-    const action = d.action;
-    if (action === "login" || action === "logout") {
-      db.prepare("DELETE FROM sessions WHERE token=? OR expires<=?").run(
-        token,
-        Date.now(),
-      );
-      user = "";
-      token = "";
-      if (action === "login") {
-        user = clean(d.user).toLowerCase();
-        check(
-          accounts.has(user) && accounts.get(user) === d.password,
-          "Incorrect user ID or password.",
-        );
-        token = randomUUID();
-        db.prepare("INSERT INTO sessions VALUES(?,?,?)").run(
+    let token = "";
+    let user = identity?.email || "";
+    if (localMode) {
+      token = req.cookies.get(cookie)?.value || "";
+      user =
+        (db
+          .prepare("SELECT user FROM sessions WHERE token=? AND expires>?")
+          .get(token, Date.now())?.user as string) || "";
+      if (!accounts.has(user)) user = "";
+
+      if (action === "login" || action === "logout") {
+        db.prepare("DELETE FROM sessions WHERE token=? OR expires<=?").run(
           token,
-          user,
-          Date.now() + 86400000,
+          Date.now(),
         );
+        user = "";
+        token = "";
+        if (action === "login") {
+          user = clean(d.user).toLowerCase();
+          check(
+            accounts.has(user) && accounts.get(user) === d.password,
+            "Incorrect user ID or password.",
+          );
+          token = randomUUID();
+          db.prepare("INSERT INTO sessions VALUES(?,?,?)").run(
+            token,
+            user,
+            Date.now() + 86400000,
+          );
+        }
       }
     }
     const meetings: View[] = [];
@@ -173,8 +230,12 @@ export async function POST(req: NextRequest) {
           .split(/[\s,]+/)
           .filter(Boolean);
         check(
-          roster.every((u) => accounts.has(u)),
-          "Use existing local user IDs in the invite list.",
+          roster.every((u) =>
+            localMode ? accounts.has(u) : /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(u),
+          ),
+          localMode
+            ? "Use existing local user IDs in the invite list."
+            : "Enter valid Google account email addresses.",
         );
         const s: RecordData = {
           id: randomUUID(),
@@ -271,7 +332,10 @@ export async function POST(req: NextRequest) {
         check(found, "Meeting unavailable.");
     }
     db.exec("COMMIT");
-    const response = NextResponse.json({ user, meetings, created });
+    const response = NextResponse.json(
+      { user, meetings, created, local: localMode, identity },
+      { headers: { "Cache-Control": "private, no-store" } },
+    );
     if (action === "login" || action === "logout")
       response.cookies.set(cookie, token, {
         httpOnly: true,

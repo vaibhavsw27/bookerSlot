@@ -12,3 +12,6 @@ next-env.d.ts
 /context.md
 *.db-*
 /users.txt
+
+.next-local/
+.next-integration/

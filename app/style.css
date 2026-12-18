@@ -1198,3 +1198,30 @@ textarea:focus-visible {
     padding-inline: 6px;
   }
 }
+
+.googleSign {
+  background: white;
+  border: 1px solid #747775;
+  color: #1f1f1f;
+  min-height: 46px;
+  font-weight: 500;
+  gap: 14px;
+}
+.googleSign svg {
+  width: 20px;
+  height: 20px;
+}
+.profile img {
+  border-radius: 50%;
+}
+.profile span {
+  max-width: 150px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+@media (max-width: 600px) {
+  .profile span {
+    max-width: 80px;
+  }
+}

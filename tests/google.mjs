@@ -1,0 +1,154 @@
+﻿import { spawn } from "node:child_process";
+import { once } from "node:events";
+import { request } from "node:http";
+import assert from "node:assert/strict";
+let cookie = "bookerslot_students_v2=untrusted";
+const port = 3198;
+const server = spawn(
+  process.execPath,
+  [
+    "--import",
+    "./tests/mock-auth.mjs",
+    "node_modules/next/dist/bin/next",
+    "start",
+    "-H",
+    "127.0.0.1",
+    "-p",
+    String(port),
+  ],
+  {
+    env: { ...process.env, BOOKERSLOT_GOOGLE_DB: ":memory:" },
+    stdio: ["ignore", "pipe", "inherit"],
+  },
+);
+const origin = "http://localhost:3000";
+function call(path, payload, form = false) {
+  return new Promise((resolve, reject) => {
+    const req = request(
+      {
+        host: "127.0.0.1",
+        port,
+        path,
+        method: payload ? "POST" : "GET",
+        headers: {
+          Host: "localhost:3000",
+          Origin: origin,
+          "Content-Type": form
+            ? "application/x-www-form-urlencoded"
+            : "application/json",
+          Cookie: cookie,
+        },
+      },
+      (res) => {
+        let data = "";
+        res.on("data", (chunk) => (data += chunk));
+        res.on("end", () =>
+          resolve({ status: res.statusCode, headers: res.headers, data }),
+        );
+      },
+    );
+    req.on("error", reject);
+    req.end(payload);
+  });
+}
+try {
+  await new Promise((resolve, reject) => {
+    const timer = setTimeout(() => reject(Error("Startup timeout")), 30000);
+    timer.unref();
+    server.stdout.on("data", (d) => {
+      if (/ready/i.test(String(d))) resolve();
+    });
+    server.on("exit", () => reject(Error("Server stopped")));
+  });
+  const guest = await call(
+    "/api",
+    JSON.stringify({ action: "state", email: "fake@example.org" }),
+  );
+  assert.equal(guest.status, 200);
+  assert.equal(JSON.parse(guest.data).user, "");
+  assert.equal(JSON.parse(guest.data).local, false);
+  assert.equal(
+    (
+      await call(
+        "/api",
+        JSON.stringify({ action: "login", user: "student1", password: "1001" }),
+      )
+    ).status,
+    403,
+  );
+  const result = await call("/auth/google", "meeting=new", true);
+  assert.equal(result.status, 303);
+  const url = new URL(result.headers.location);
+  assert.equal(url.pathname, "/auth/v1/authorize");
+  assert.equal(url.searchParams.get("provider"), "google");
+  assert.equal(url.searchParams.get("redirect_to"), origin + "/auth/callback");
+  assert.ok(url.searchParams.has("code_challenge"));
+  const cookies = result.headers["set-cookie"] || [];
+  assert.ok(
+    cookies.some(
+      (c) => c.startsWith("bs-google-code-verifier=") && c.includes("HttpOnly"),
+    ),
+  );
+  assert.ok(cookies.some((c) => c.startsWith("bs-return=new")));
+  const denied = await call("/auth/callback?error=access_denied");
+  assert.equal(denied.headers.location, origin + "/?auth=failed");
+  console.log(
+    "Anonymous access, password rejection, PKCE, return destination and cancellation passed.",
+  );
+  cookie = cookies.map((v) => v.split(";")[0]).join("; ");
+  const success = await call("/auth/callback?code=test-code");
+  assert.equal(success.headers.location, origin + "/#new");
+  cookie = success.headers["set-cookie"].map((v) => v.split(";")[0]).join("; ");
+  const session = JSON.parse(
+    (
+      await call(
+        "/api",
+        JSON.stringify({ action: "state", email: "other@example.org" }),
+      )
+    ).data,
+  );
+  assert.equal(session.user, "user@example.org");
+  assert.equal(session.identity.name, "Fixture");
+  const create = async (roster) =>
+    JSON.parse(
+      (
+        await call(
+          "/api",
+          JSON.stringify({
+            action: "create",
+            confirmed: true,
+            title: "Test",
+            venue: "Room",
+            course: "",
+            minutes: 10,
+            count: 3,
+            breaks: [],
+            start: "2027-02-01T10:00Z",
+            roster,
+          }),
+        )
+      ).data,
+    );
+  assert.ok((await create("student1")).error);
+  assert.ok((await create("invitee@example.edu")).created);
+  const logout = await call("/api", JSON.stringify({ action: "logout" }));
+  assert.ok(
+    logout.headers["set-cookie"].some((v) => v.startsWith("bs-google=;")),
+  );
+  console.log(
+    "Simulated OAuth callback, session identity, email invitation validation and logout passed.",
+  );
+  if (process.argv.includes("--live")) {
+    const r = await fetch(url, { redirect: "manual" });
+    assert.ok(r.status >= 300 && r.status < 400);
+    const google = new URL(r.headers.get("location"));
+    assert.equal(google.hostname, "accounts.google.com");
+    console.log("Supabase redirected to Google's account selection endpoint.");
+  }
+} finally {
+  if (server.exitCode === null) {
+    const done = once(server, "exit");
+    server.kill();
+    await done;
+  }
+}

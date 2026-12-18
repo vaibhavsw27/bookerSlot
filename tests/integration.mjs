@@ -8,9 +8,22 @@ import assert from "node:assert/strict";
 const db = join(tmpdir(), randomUUID() + ".db");
 const server = spawn(
   process.execPath,
-  ["node_modules/next/dist/bin/next", "start", "-H", "127.0.0.1", "-p", "3199"],
+  [
+    "node_modules/next/dist/bin/next",
+    "dev",
+    "--webpack",
+    "-H",
+    "127.0.0.1",
+    "-p",
+    "3199",
+  ],
   {
-    env: { ...process.env, BOOKERSLOT_DB: db },
+    env: {
+      ...process.env,
+      BOOKERSLOT_DB: db,
+      BOOKERSLOT_LOCAL: "1",
+      BOOKERSLOT_INTEGRATION: "1",
+    },
     stdio: ["ignore", "pipe", "inherit"],
   },
 );
@@ -29,7 +42,7 @@ function client() {
 }
 try {
   await new Promise((resolve, reject) => {
-    const timer = setTimeout(() => reject(Error("Startup timeout")), 15000);
+    const timer = setTimeout(() => reject(Error("Startup timeout")), 45000);
     timer.unref();
     server.stdout.on("data", (d) => {
       if (/ready/i.test(String(d))) resolve();

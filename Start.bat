@@ -1,8 +1,9 @@
 @echo off
 setlocal
+set "BOOKERSLOT_LOCAL=0"
 title BookerSlot
 cd /d "%~dp0" || exit /b 1
-if not exist "node_modules\.bin\next.cmd" (
+if not exist "node_modules\@supabase\ssr\package.json" (
   call npm.cmd ci
   if errorlevel 1 goto failed
 )
