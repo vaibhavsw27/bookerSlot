@@ -160,7 +160,8 @@ export default function Home() {
             </p>
             <input type="hidden" name="meeting" value={route} />
             {alert}
-            {location.origin === "http://localhost:3000" ? (
+            {location.protocol === "https:" ||
+            location.origin === "http://localhost:3000" ? (
               <button className="googleSign">
                 <svg viewBox="0 0 24 24" aria-hidden="true">
                   <path

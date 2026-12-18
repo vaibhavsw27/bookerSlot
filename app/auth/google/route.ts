@@ -1,7 +1,9 @@
-﻿import { NextRequest } from "next/server";
+import { NextRequest } from "next/server";
 import {
   authClient,
   origin,
+  trustedHost,
+  secure,
   destination,
   localMode,
   redirect,
@@ -12,7 +14,7 @@ export async function POST(request: NextRequest) {
   if (
     localMode ||
     request.headers.get("origin") !== origin ||
-    request.headers.get("host") !== "localhost:3000"
+    request.headers.get("host") !== trustedHost
   )
     return new Response("Open BookerSlot at " + origin, { status: 403 });
   try {
@@ -21,6 +23,7 @@ export async function POST(request: NextRequest) {
     const jar = await cookies();
     jar.set("bs-return", next.slice(1), {
       httpOnly: true,
+      secure,
       sameSite: "lax",
       maxAge: 600,
       path: "/",

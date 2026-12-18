@@ -1,0 +1,12 @@
+.env*
+*.db*
+*.sqlite*
+*.tsbuildinfo
+.next*
+prototype/
+tests/
+supabase/
+*.bat
+*.txt
+*.md
+*.log

@@ -8,7 +8,9 @@ Use Node.js 24 or newer. Run npm ci, then launch Start.bat or npm run dev. Use h
 
 Continue with Google checks the Google identity and confirmed email on the server. Sign out and sign in again to switch accounts. Enter invitees' Google emails one per line. Guests see invitations in My meetings after signing in. Open links work for any signed-in user. No email messages are sent.
 
-Google sessions use Supabase for authentication and all meeting data. Apply the numbered SQL migrations in supabase/migrations once in order on a fresh project. The app leaves any previous bookerslot-google.db untouched. Only local test mode uses SQLite. The web server still requires localhost until deployment.
+Google sessions use Supabase for authentication and all meeting data. Apply the numbered SQL migrations in supabase/migrations once in order on a fresh project. The app leaves any previous bookerslot-google.db untouched. Only local test mode uses SQLite. On Vercel the server trusts only the HTTPS host in VERCEL_PROJECT_PRODUCTION_URL. Keep system environment variables enabled. Set the same two public Supabase environment variables in Production. In Supabase Auth URL Configuration, add the exact production URL followed by /auth/callback and retain the localhost callback for development. Set Site URL to the production origin. No Google client secret belongs in Vercel.
+
+Run node tests/google.mjs --production after the build to simulate the HTTPS deployment with a temporary database.
 
 ## Isolated testing
 

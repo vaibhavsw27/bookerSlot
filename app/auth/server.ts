@@ -1,4 +1,4 @@
-﻿import { createServerClient } from "@supabase/ssr";
+import { createServerClient } from "@supabase/ssr";
 import type { User } from "@supabase/supabase-js";
 import { cookies } from "next/headers";
 import { NextResponse } from "next/server";
@@ -6,7 +6,11 @@ import { NextResponse } from "next/server";
 export const localMode =
   process.env.NODE_ENV === "development" &&
   process.env.BOOKERSLOT_LOCAL === "1";
-export const origin = "http://localhost:3000";
+// Pin callback destinations to deployment configuration, never request headers.
+const domain = process.env.VERCEL_PROJECT_PRODUCTION_URL;
+export const origin = domain ? "https://" + domain : "http://localhost:3000";
+export const trustedHost = new URL(origin).host;
+export const secure = origin.startsWith("https://");
 export const destination = (id: string | null) =>
   id && /^(new|[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12})$/i.test(id)
     ? "#" + id
@@ -22,7 +26,7 @@ export async function authClient() {
       name: "bs-google",
       httpOnly: true,
       sameSite: "lax",
-      secure: false,
+      secure,
       path: "/",
     },
     cookies: {

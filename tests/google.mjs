@@ -1,9 +1,13 @@
-﻿import { spawn } from "node:child_process";
+import { spawn } from "node:child_process";
 import { once } from "node:events";
 import { request } from "node:http";
 import assert from "node:assert/strict";
 let cookie = "bookerslot_students_v2=untrusted";
 const port = 3198;
+const domain = process.argv.includes("--production")
+  ? "bookerslot-test.vercel.app"
+  : "";
+const origin = domain ? "https://" + domain : "http://localhost:3000";
 const server = spawn(
   process.execPath,
   [
@@ -17,12 +21,16 @@ const server = spawn(
     String(port),
   ],
   {
-    env: { ...process.env, BOOKERSLOT_LOCAL: "0" },
+    env: {
+      ...process.env,
+      BOOKERSLOT_LOCAL: "0",
+      VERCEL_PROJECT_PRODUCTION_URL: domain,
+    },
     stdio: ["ignore", "pipe", "inherit"],
   },
 );
-const origin = "http://localhost:3000";
-function call(path, payload, form = false) {
+
+function call(path, payload, form = false, source = origin) {
   return new Promise((resolve, reject) => {
     const req = request(
       {
@@ -31,8 +39,8 @@ function call(path, payload, form = false) {
         path,
         method: payload ? "POST" : "GET",
         headers: {
-          Host: "localhost:3000",
-          Origin: origin,
+          Host: new URL(origin).host,
+          Origin: source,
           "Content-Type": form
             ? "application/x-www-form-urlencoded"
             : "application/json",
@@ -60,6 +68,15 @@ try {
     });
     server.on("exit", () => reject(Error("Server stopped")));
   });
+  assert.equal(
+    (await call("/api", "{}", false, "https://other.example")).status,
+    403,
+  );
+  assert.equal(
+    (await call("/auth/google", "meeting=new", true, "https://other.example"))
+      .status,
+    403,
+  );
   const guest = await call(
     "/api",
     JSON.stringify({ action: "state", email: "fake@example.org" }),
@@ -90,6 +107,7 @@ try {
     ),
   );
   assert.ok(cookies.some((c) => c.startsWith("bs-return=new")));
+  if (domain) assert.ok(cookies.every((c) => c.includes("Secure")));
   const denied = await call("/auth/callback?error=access_denied");
   assert.equal(denied.headers.location, origin + "/?auth=failed");
   console.log(

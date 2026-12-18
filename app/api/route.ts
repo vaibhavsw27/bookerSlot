@@ -1,15 +1,29 @@
-import { authClient, profile, localMode, clearSession } from "../auth/server";
+import {
+  authClient,
+  profile,
+  localMode,
+  clearSession,
+  origin,
+  trustedHost,
+} from "../auth/server";
 import { NextRequest, NextResponse } from "next/server";
 import { cloudRequest } from "./cloud";
 export const runtime = "nodejs";
 export async function POST(req: NextRequest) {
   const host = req.headers.get("host");
+  const validHost = localMode
+    ? /^(localhost|127\.0\.0\.1)(:\d+)?$/.test(host || "")
+    : host === trustedHost;
+  const expectedOrigin = localMode ? "http://" + host : origin;
   if (
-    !/^(localhost|127\.0\.0\.1)(:\d+)?$/.test(host || "") ||
-    req.headers.get("origin") !== "http://" + host ||
+    !validHost ||
+    req.headers.get("origin") !== expectedOrigin ||
     req.headers.get("content-type") !== "application/json"
   )
-    return NextResponse.json({ error: "Local access only." }, { status: 403 });
+    return NextResponse.json(
+      { error: "Invalid request origin or content type." },
+      { status: 403 },
+    );
   const d = await req.json();
 
   const action = d.action;

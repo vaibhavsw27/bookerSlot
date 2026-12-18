@@ -1,8 +1,9 @@
-﻿import { NextRequest } from "next/server";
+import { NextRequest } from "next/server";
 import { cookies } from "next/headers";
 import {
   authClient,
   origin,
+  trustedHost,
   destination,
   localMode,
   redirect,
@@ -11,7 +12,7 @@ import {
 } from "../server";
 
 export async function GET(request: NextRequest) {
-  if (localMode || request.headers.get("host") !== "localhost:3000")
+  if (localMode || request.headers.get("host") !== trustedHost)
     return new Response("Invalid callback host", { status: 403 });
   const jar = await cookies();
   const next = destination(jar.get("bs-return")?.value || "");
