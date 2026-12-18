@@ -99,6 +99,13 @@ try {
   const success = await call("/auth/callback?code=test-code");
   assert.equal(success.headers.location, origin + "/#new");
   cookie = success.headers["set-cookie"].map((v) => v.split(";")[0]).join("; ");
+  const hostCookie = cookie;
+  cookie = cookies.map((v) => v.split(";")[0]).join("; ");
+  const second = await call("/auth/callback?code=student-code");
+  const studentCookie = second.headers["set-cookie"]
+    .map((v) => v.split(";")[0])
+    .join("; ");
+  cookie = hostCookie;
   const session = JSON.parse(
     (
       await call(
@@ -141,17 +148,22 @@ try {
     assert.equal(result.error, undefined);
     return result.meetings.find((m) => m.id === id);
   };
+  await assert.rejects(perform("book", { index: 0 }), /Hosts cannot/);
+  cookie = studentCookie;
   assert.equal((await perform("book", { index: 0 })).slots[0].owner, "You");
   assert.equal(
     (await perform("book", { index: 1, currentIndex: 0 })).slots[1].owner,
     "You",
   );
   assert.ok(!(await perform("cancel", { currentIndex: 1 })).slots[1].owner);
+  cookie = hostCookie;
   assert.equal(
     (await perform("announce", { notice: "Ready" })).notice,
     "Ready",
   );
+  cookie = studentCookie;
   await perform("book", { index: 0 });
+  cookie = hostCookie;
   assert.equal(
     (await perform("queue", { index: 0, status: "Live" })).closed,
     true,
@@ -171,11 +183,17 @@ try {
   });
   id = ranked.created;
   assert.ok(id, ranked.error);
+  await assert.rejects(
+    perform("rank", { choices: [2, 0], number: "8" }),
+    /Hosts cannot/,
+  );
+  cookie = studentCookie;
   const sheet = await perform("rank", { choices: [2, 0], number: "8" });
   assert.deepEqual(sheet.choices, [2, 0]);
   assert.equal(sheet.number, "8");
   assert.equal(sheet.slots[0].gap, 15);
   assert.equal(sheet.meet, "https://meet.google.com/abc-defg-hij");
+  cookie = hostCookie;
   await perform("delete");
   const logout = await call("/api", JSON.stringify({ action: "logout" }));
   assert.ok(

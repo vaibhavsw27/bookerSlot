@@ -82,7 +82,7 @@ try {
     count: 12,
     start: "2027-01-01T10:00Z",
     breaks: [{ after: 3, length: 30 }],
-    roster: "student1",
+    roster: "student1\nstudent3",
   };
   assert.ok((await host("create", { ...form, confirmed: false })).error);
   assert.ok(
@@ -101,8 +101,11 @@ try {
   assert.equal(shared.slots[3].time, "2027-01-01T11:15:00.000Z");
   assert.equal((await other("state", { id })).meetings.length, 0);
   assert.ok((await other("book", { id, index: 3 })).error);
+  const third = client();
+  await third("login", { user: "student3", password: "1003" });
+  assert.match((await host("book", { id, index: 10 })).error, /Hosts cannot/);
   assert.equal(
-    (await host("book", { id, index: 10 })).meetings[0].slots[10].owner,
+    (await third("book", { id, index: 10 })).meetings[0].slots[10].owner,
     "You",
   );
   assert.ok((await student("book", { id, index: 10 })).error);
@@ -148,6 +151,12 @@ try {
   assert.equal((await host("delete", { id: open.created })).meetings.length, 1);
   assert.equal((await other("state", { id: open.created })).meetings.length, 0);
   assert.equal((await host("delete", { id })).meetings.length, 0);
+  const ranked = await host("create", { ...form, rank: true, roster: "" });
+  assert.match(
+    (await host("rank", { id: ranked.created, choices: [1] })).error,
+    /Hosts cannot/,
+  );
+  await host("delete", { id: ranked.created });
   await student("logout");
   assert.equal((await student("state")).meetings.length, 0);
   console.log("Integration checks passed");

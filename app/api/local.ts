@@ -66,6 +66,10 @@ function update(s: RecordData, user: string, d: Record<string, unknown>) {
   const i = Number(d.index),
     admin = user === s.host;
   if (["book", "cancel", "rank"].includes(String(d.action))) {
+    check(
+      !admin || d.action === "cancel",
+      "Hosts cannot book or rank slots on their own sheet.",
+    );
     check(!s.closed, "Booking changes are closed.");
     if (s.group && !s.groups[user] && d.action !== "cancel") {
       const n = Number(d.number);
