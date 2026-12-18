@@ -604,7 +604,7 @@ function Schedule({ s, send, busy }: { s: View; send: Send; busy: boolean }) {
                 : count + " of " + s.slots.length + " available"}
             </small>
           </div>
-          {s.group && (
+          {!s.admin && s.group && (
             <label>
               Group{" "}
               <input
@@ -719,7 +719,7 @@ function Schedule({ s, send, busy }: { s: View; send: Send; busy: boolean }) {
                             ) : (
                               "—"
                             )
-                          ) : s.closed ? (
+                          ) : s.closed || s.admin ? (
                             "—"
                           ) : (
                             <button
@@ -764,70 +764,84 @@ function Schedule({ s, send, busy }: { s: View; send: Send; busy: boolean }) {
           </table>
           {open && !count && <p className="empty">No available slots.</p>}
         </div>
-        <div className="bar spread">
-          <div aria-live="polite">
-            <strong>
-              {s.rank
-                ? choices.map(full).join(" → ") || "Rank up to three times"
-                : selected !== null
-                  ? "Selected · " + full(selected)
-                  : mine >= 0
-                    ? "Confirmed · " + full(mine)
-                    : s.closed
-                      ? "Booking closed"
-                      : "Choose a time slot"}
-            </strong>
-            <small>
-              {note ||
-                (s.closed
-                  ? "Changes are closed."
-                  : s.rank
-                    ? "Select times in order of preference."
-                    : mine >= 0
-                      ? "Choose another time to move your booking."
-                      : "Select a time and confirm to reserve it.")}
-            </small>
-          </div>
-          {!s.closed &&
-            (s.rank ? (
-              <button
-                className="primary"
-                disabled={!choices.length || busy}
-                onClick={() =>
-                  act("rank", { choices, number }, "Preferences saved.")
-                }
-              >
-                Save preferences
-              </button>
-            ) : mine >= 0 && selected === null ? (
+        {s.admin ? (
+          <>
+            {note && <p role="status">{note}</p>}
+            {mine >= 0 && !s.closed && (
               <button
                 disabled={busy}
-                onClick={() =>
-                  confirm("Release your slot?") &&
-                  act("cancel", {}, "Booking cancelled.")
-                }
+                onClick={() => act("cancel", {}, "Booking cancelled.")}
               >
-                Cancel booking
+                Release my existing slot
               </button>
-            ) : (
-              <button
-                className="primary"
-                disabled={selected === null || busy}
-                onClick={async () => {
-                  if (
-                    await act(
-                      "book",
-                      { index: selected, number },
-                      "Booking confirmed.",
+            )}
+          </>
+        ) : (
+          <div className="bar spread">
+            <div aria-live="polite">
+              <strong>
+                {s.rank
+                  ? choices.map(full).join(" → ") || "Rank up to three times"
+                  : selected !== null
+                    ? "Selected · " + full(selected)
+                    : mine >= 0
+                      ? "Confirmed · " + full(mine)
+                      : s.closed
+                        ? "Booking closed"
+                        : "Choose a time slot"}
+              </strong>
+              <small>
+                {note ||
+                  (s.closed
+                    ? "Changes are closed."
+                    : s.rank
+                      ? "Select times in order of preference."
+                      : mine >= 0
+                        ? "Choose another time to move your booking."
+                        : "Select a time and confirm to reserve it.")}
+              </small>
+            </div>
+            {!s.closed &&
+              (s.rank ? (
+                <button
+                  className="primary"
+                  disabled={!choices.length || busy}
+                  onClick={() =>
+                    act("rank", { choices, number }, "Preferences saved.")
+                  }
+                >
+                  Save preferences
+                </button>
+              ) : mine >= 0 && selected === null ? (
+                <button
+                  disabled={busy}
+                  onClick={() =>
+                    confirm("Release your slot?") &&
+                    act("cancel", {}, "Booking cancelled.")
+                  }
+                >
+                  Cancel booking
+                </button>
+              ) : (
+                <button
+                  className="primary"
+                  disabled={selected === null || busy}
+                  onClick={async () => {
+                    if (
+                      await act(
+                        "book",
+                        { index: selected, number },
+                        "Booking confirmed.",
+                      )
                     )
-                  )
-                    filter(false);
-                }}
-              >
-                {mine >= 0 ? "Confirm move" : "Confirm booking"}
-              </button>
-            ))}
-        </div>
+                      filter(false);
+                  }}
+                >
+                  {mine >= 0 ? "Confirm move" : "Confirm booking"}
+                </button>
+              ))}
+          </div>
+        )}
       </div>
     </>
   );
