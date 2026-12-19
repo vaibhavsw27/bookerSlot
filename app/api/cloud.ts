@@ -1,4 +1,4 @@
-﻿import type { SupabaseClient } from "@supabase/supabase-js";
+import type { SupabaseClient } from "@supabase/supabase-js";
 import { NextResponse } from "next/server";
 import type { profile } from "../auth/server";
 import { validMeet } from "../model";
@@ -101,6 +101,8 @@ function mutation(d: Input, id: string | null): [string, Input] | undefined {
       ];
     case "leave":
       return ["leave_meeting", { p_meeting, p_closed: d.closed }];
+    case "end":
+      return ["end_session", { p_meeting }];
     case "delete":
       return ["delete_meeting", { p_meeting }];
   }
@@ -119,7 +121,13 @@ export async function cloudRequest(
       if (!op) return failure("Check your meeting details and try again.");
       const { data, error } = await client.rpc(...op);
       if (error) {
-        if (error.code === "P0001") return failure(error.message, 409);
+        if (error.code === "P0001")
+          return failure(
+            error.message
+              .replace(/Meeting/g, "Session")
+              .replace(/meeting/g, "session"),
+            409,
+          );
         if (error.code === "23505")
           return failure(
             "That booking conflicts with another booking. Refresh your sheet.",
@@ -146,8 +154,8 @@ export async function cloudRequest(
   } catch {
     return failure(
       saved
-        ? "Saved. Refresh My meetings to see your changes."
-        : "Connection interrupted. Check My meetings before retrying.",
+        ? "Saved. Refresh My sessions to see your changes."
+        : "Connection interrupted. Check My sessions before retrying.",
       503,
     );
   }

@@ -46,15 +46,18 @@ function present(s: RecordData, user: string): View {
     submitted: Object.keys(prefs).length,
     slots: s.slots.map((r) => ({
       ...r,
+      ...(s.ended && !admin && r.owner !== user ? { status: undefined } : {}),
       owner: !r.owner
         ? undefined
         : r.owner === user
           ? "You"
-          : admin || s.visible
-            ? groups[r.owner]
-              ? "Group " + groups[r.owner]
-              : r.owner
-            : "Private",
+          : !admin && s.ended
+            ? undefined
+            : admin || s.visible
+              ? groups[r.owner]
+                ? "Group " + groups[r.owner]
+                : r.owner
+              : "Private",
     })),
   };
 }
@@ -63,6 +66,18 @@ function clean(v: unknown, max = 100) {
   return v.trim();
 }
 function update(s: RecordData, user: string, d: Record<string, unknown>) {
+  check(!s.ended, "This session has ended.");
+  if (d.action === "end") {
+    check(user === s.host, "Host access required.");
+    check(
+      !s.slots.some((r) => r.status === "Live"),
+      "Mark the current slot done or absent before ending the session.",
+    );
+    s.ended = true;
+    s.closed = true;
+    s.paused = false;
+    return;
+  }
   const i = Number(d.index),
     admin = user === s.host;
   if (["book", "cancel", "rank"].includes(String(d.action))) {
@@ -114,7 +129,7 @@ function update(s: RecordData, user: string, d: Record<string, unknown>) {
     if (status === "Live")
       check(
         !s.paused && !s.slots.some((r) => r.status === "Live"),
-        "Resume the queue or finish the current meeting first.",
+        "Resume the queue or finish the current slot first.",
       );
     s.closed = true;
     row.status = status === "Waiting" ? undefined : status;
@@ -219,15 +234,15 @@ export function localRequest(req: NextRequest, d: Record<string, any>) {
         if (s.id === d.id) {
           found = true;
           if (action === "delete") {
-            check(s.host === user, "Only the host can delete a meeting.");
+            check(s.host === user, "Only the host can delete a session.");
             db.prepare("DELETE FROM meetings WHERE id=?").run(s.id);
             continue;
           }
           if (action === "leave") {
-            check(s.host !== user, "Hosts cannot leave their own meeting.");
+            check(s.host !== user, "Hosts cannot leave their own session.");
             check(
               s.closed === d.closed,
-              "The queue changed. Review the meeting and try again.",
+              "The queue changed. Review the session and try again.",
             );
             if (!s.closed) {
               for (const slot of s.slots)
@@ -267,7 +282,7 @@ export function localRequest(req: NextRequest, d: Record<string, any>) {
           meetings.push(present(s, user));
       }
       if (!["state", "login", "create"].includes(action))
-        check(found, "Meeting unavailable.");
+        check(found, "Session unavailable.");
     }
     db.exec("COMMIT");
     const response = NextResponse.json(

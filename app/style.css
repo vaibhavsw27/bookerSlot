@@ -606,16 +606,6 @@ aside {
 .host textarea {
   margin: 14px 0;
 }
-.share {
-  flex: 1;
-  min-width: min(270px, 100%);
-}
-.share input[readonly] {
-  margin: 0;
-  min-width: 0;
-  background: #f7f9fb;
-  font-size: 14px;
-}
 aside {
   display: flex;
   align-items: flex-start;
@@ -1538,5 +1528,102 @@ body:has(.intro) {
   }
   .sheet td button {
     min-height: 32px;
+  }
+}
+
+.meetingFilters {
+  flex-wrap: wrap;
+}
+.meetingFilters select {
+  width: auto;
+  order: 1;
+  margin-left: auto;
+  border: 1px solid var(--line);
+  padding: 9px 14px;
+  border-radius: 18px;
+  background: white;
+  color: var(--ink);
+  font: inherit;
+}
+.endSession {
+  background: white;
+  color: #92460c;
+  border: 1px solid #f0d7bd;
+  white-space: nowrap;
+}
+.endSession:hover {
+  background: #fff6e9;
+}
+.confirmBox {
+  border: 0;
+  border-radius: 24px;
+  max-width: min(430px, 92vw);
+  padding: 26px;
+  box-shadow: 0 18px 70px #14234640;
+  color: var(--ink);
+  overflow-wrap: anywhere;
+}
+.confirmBox::backdrop {
+  background: #12264466;
+  backdrop-filter: blur(3px);
+}
+.confirmBox h2 {
+  font-size: 23px;
+  margin-bottom: 12px;
+}
+.confirmBox p {
+  margin: 10px 0 24px;
+  line-height: 1.55;
+  color: var(--muted);
+}
+.confirmBox > div {
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.confirmBox .destructive {
+  background: #b42318;
+  color: white;
+  border: none;
+}
+.shareSession {
+  margin-right: auto;
+}
+.shareSession input {
+  width: 100%;
+}
+.history {
+  padding: 24px;
+  margin-top: 18px;
+}
+.history h2 {
+  margin: 0 0 16px;
+}
+.historyRow {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  flex-wrap: wrap;
+  border-top: 1px solid var(--line);
+  padding: 14px 0;
+  overflow-wrap: anywhere;
+}
+.historyRow strong {
+  flex: 1;
+  min-width: min(210px, 100%);
+}
+@media (max-width: 510px) {
+  .meetingFilters select {
+    order: -1;
+    margin: 0;
+    width: 100%;
+  }
+  .history {
+    padding: 16px;
+  }
+  .endSession {
+    font-size: 13px;
+    padding: 8px 10px;
   }
 }

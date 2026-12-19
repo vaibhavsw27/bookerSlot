@@ -121,6 +121,18 @@ try {
   );
   await host("queue", { id, index: 10, status: "Live" });
   assert.ok((await student("cancel", { id })).error);
+  assert.ok((await student("end", { id })).error);
+  assert.ok((await host("end", { id })).error);
+  await host("queue", { id, index: 10, status: "Done" });
+  await host("queue", { id, index: 11, status: "Skipped" });
+  const past = (await host("end", { id })).meetings[0];
+  assert.equal(past.ended, true);
+  assert.equal(past.slots[10].status, "Done");
+  const mine = (await student("state")).meetings[0];
+  assert.equal(mine.slots[11].status, "Skipped");
+  assert.equal(mine.slots[10].status, undefined);
+  assert.equal(mine.slots[10].owner, undefined);
+  assert.ok((await host("announce", { id, notice: "closed" })).error);
   const open = await host("create", { ...form, roster: "" });
   assert.equal((await other("state", { id: open.created })).meetings.length, 1);
   assert.equal((await other("state")).meetings.length, 1);

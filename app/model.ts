@@ -16,6 +16,7 @@ export type Meeting = {
   visible: boolean;
   group: boolean;
   rank: boolean;
+  ended?: boolean;
   closed: boolean;
   paused: boolean;
   notice: string;
@@ -28,7 +29,7 @@ export type View = Meeting & {
 };
 export function check(
   ok: unknown,
-  message = "Invalid meeting details.",
+  message = "Invalid session details.",
 ): asserts ok {
   if (!ok) throw new Error(message);
 }

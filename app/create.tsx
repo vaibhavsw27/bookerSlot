@@ -1,4 +1,4 @@
-﻿import { useState, Fragment } from "react";
+import { useState, Fragment } from "react";
 import {
   ArrowRight,
   ArrowLeft,
@@ -44,11 +44,11 @@ export default function Create({ send, busy, local }: Props) {
       venue = read("venue"),
       meet = read("meet"),
       count = +read("count");
-    if (!title) return setError("Give this meeting a title.");
+    if (!title) return setError("Give this session a title.");
     if (!venue && !meet) return setError("Add a room or a Google Meet link.");
     if (meet && !validMeet(meet))
       return setError(
-        "Use a meeting link beginning with https://meet.google.com/",
+        "Use a Google Meet link beginning with https://meet.google.com/",
       );
     const roster = [
       ...new Set(
@@ -99,7 +99,7 @@ export default function Create({ send, busy, local }: Props) {
   return (
     <div className="composer">
       <div className="spread heading">
-        <h1>{draft ? "Review your schedule" : "Schedule a meeting"}</h1>
+        <h1>{draft ? "Review your schedule" : "Schedule a session"}</h1>
         <div className="steps">
           <span className="current">
             <b>{draft ? <Check /> : 1}</b>Details
@@ -121,11 +121,11 @@ export default function Create({ send, busy, local }: Props) {
         <section>
           <h2>
             <CalendarDays />
-            Meeting details
+            Session details
           </h2>
           <div className="fields titleFields">
             <label>
-              Meeting title
+              Session title
               <input
                 autoFocus
                 required
@@ -159,7 +159,7 @@ export default function Create({ send, busy, local }: Props) {
             </label>
           </div>
           <small>
-            Include a room, a Meet link, or both. Everyone in the meeting can
+            Include a room, a Meet link, or both. Everyone in the session can
             see them.
           </small>
         </section>
@@ -416,7 +416,7 @@ export default function Create({ send, busy, local }: Props) {
             <hr />
             <p>
               Publishing opens {draft.rank ? "preferences" : "booking"} and
-              creates a shareable link. Invitations appear in My meetings. No
+              creates a shareable link. Invitations appear in My sessions. No
               email is sent.
             </p>
             <button

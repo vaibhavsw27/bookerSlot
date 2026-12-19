@@ -7,7 +7,8 @@ import {
   MapPin,
   UserRound,
   Plus,
-  Copy,
+  Share2,
+  CircleStop,
   ArrowRight,
   Megaphone,
   Table2,
@@ -51,6 +52,7 @@ function Notice({ s }: { s: View }) {
   ) : null;
 }
 export default function Home() {
+  const [period, setPeriod] = useState("All sessions");
   const [filterBy, setFilterBy] = useState("All");
   const [data, set] = useState<Data>(),
     [route, go] = useState(""),
@@ -88,9 +90,13 @@ export default function Home() {
       if (result.created) location.hash = result.created;
       if (action === "logout") {
         setFilterBy("All");
+        setPeriod("All sessions");
         location.hash = "";
       }
-      if (result.created) setFilterBy("All");
+      if (result.created) {
+        setFilterBy("All");
+        setPeriod("All sessions");
+      }
       return !!result.user;
     } catch {
       warn("Connection interrupted. Check your schedule before retrying.");
@@ -160,7 +166,7 @@ export default function Home() {
             <h1>
               {invited ? (
                 <>
-                  You have a <em>meeting link.</em>
+                  You have a <em>session link.</em>
                 </>
               ) : (
                 <>
@@ -274,8 +280,8 @@ export default function Home() {
           <h1>Local test accounts</h1>
           <p>
             {route && route !== "new"
-              ? "Sign in to view this meeting."
-              : "Sign in to see your meetings."}
+              ? "Sign in to view this session."
+              : "Sign in to see your sessions."}
           </p>
           <label>
             User ID
@@ -297,9 +303,12 @@ export default function Home() {
         </form>
       </main>
     );
-  const filtered = data.meetings.filter(
-    (m) => filterBy === "All" || (filterBy === "Hosting" ? m.admin : !m.admin),
-  );
+  const filtered = data.meetings
+    .filter((m) => period === "All sessions" || period === phase(m))
+    .filter(
+      (m) =>
+        filterBy === "All" || (filterBy === "Hosting" ? m.admin : !m.admin),
+    );
   const s = data.meetings.find((m) => m.id === route);
   return (
     <>
@@ -308,10 +317,10 @@ export default function Home() {
           <Brand />
           <nav>
             <a href="#" aria-current={!route ? "page" : undefined}>
-              My meetings
+              My sessions
             </a>
             <a href="#new" aria-current={route === "new" ? "page" : undefined}>
-              Schedule a meeting
+              Schedule a session
             </a>
           </nav>
           <div className="profile">
@@ -346,9 +355,9 @@ export default function Home() {
             <Schedule key={s.id + data.user} s={s} send={send} busy={busy} />
           ) : (
             <section className="panel form">
-              <h2>Meeting unavailable</h2>Check the link or ask the host to
+              <h2>Session unavailable</h2>Check the link or ask the host to
               invite your {data.local ? "user ID" : "Google email address"}.
-              <a href="#">← My meetings</a>
+              <a href="#">← My sessions</a>
             </section>
           )
         ) : (
@@ -360,19 +369,28 @@ export default function Home() {
                   {data.identity?.name ||
                     data.user[0].toUpperCase() + data.user.slice(1)}
                 </p>
-                <h1>My meetings</h1>
+                <h1>My sessions</h1>
               </div>
               <a href="#new" className="primary button">
                 <Plus />
-                Schedule a meeting
+                Schedule a session
               </a>
             </div>
             {data.meetings.length > 0 && (
               <div
                 className="meetingFilters"
                 role="group"
-                aria-label="Filter meetings"
+                aria-label="Filter sessions"
               >
+                <select
+                  aria-label="Session status"
+                  value={period}
+                  onChange={(e) => setPeriod(e.target.value)}
+                >
+                  {["All sessions", "Upcoming", "Ongoing", "Past"].map((v) => (
+                    <option key={v}>{v}</option>
+                  ))}
+                </select>
                 {["All", "Hosting", "Invited"].map((label) => (
                   <button
                     key={label}
@@ -384,27 +402,37 @@ export default function Home() {
                 ))}
               </div>
             )}
-            {filtered.map((m) => (
-              <Notice key={m.id} s={m} />
-            ))}
+            {filtered
+              .filter((m) => !m.ended)
+              .map((m) => (
+                <Notice key={m.id} s={m} />
+              ))}
             {!filtered.length ? (
               <section className="panel blank">
                 <CalendarArt />
                 <h2>
-                  {filterBy === "All"
-                    ? "Your calendar is clear"
-                    : filterBy === "Hosting"
-                      ? "You are not hosting any meetings"
-                      : "No invitations yet"}
+                  {period !== "All sessions"
+                    ? "No " + period.toLowerCase() + " sessions"
+                    : filterBy === "All"
+                      ? "Your calendar is clear"
+                      : filterBy === "Hosting"
+                        ? "You are not hosting any sessions"
+                        : "No invitations yet"}
                 </h2>
                 <p>
-                  Host office hours or a demo, or open a meeting link from your
+                  Host office hours or a demo, or open a session link from your
                   instructor.
                 </p>
               </section>
             ) : (
               [...filtered]
-                .sort((a, b) => a.slots[0].time.localeCompare(b.slots[0].time))
+                .sort(
+                  (a, b) =>
+                    Number(!!a.ended) - Number(!!b.ended) ||
+                    (a.ended ? -1 : 1) *
+                      (Date.parse(a.slots[0].time) -
+                        Date.parse(b.slots[0].time)),
+                )
                 .map((m) => {
                   const mine = m.slots.find((r) => r.owner === "You");
                   return (
@@ -422,6 +450,8 @@ export default function Home() {
                           </div>
                           <div>
                             <small>
+                              {phase(m)}
+                              {" / "}
                               {m.admin ? "Hosting" : "Hosted by " + m.host}{" "}
                               {m.course && " · " + m.course}
                             </small>
@@ -434,19 +464,26 @@ export default function Home() {
                           </div>
                         </div>
                         <span className="flex rowAction">
-                          {mine
-                            ? "Confirmed · " + range(mine, m.minutes)
-                            : m.closed
-                              ? "View queue"
-                              : m.choices.length
-                                ? "Preferences saved"
-                                : m.admin
-                                  ? "Manage meeting"
-                                  : "Choose a time"}
+                          {m.ended
+                            ? "View history"
+                            : mine
+                              ? "Confirmed · " + range(mine, m.minutes)
+                              : m.closed
+                                ? "View queue"
+                                : m.choices.length
+                                  ? "Preferences saved"
+                                  : m.admin
+                                    ? "Manage session"
+                                    : "Choose a time"}
                           <ArrowRight />
                         </span>
                       </a>
-                      <RemoveMeeting s={m} send={send} busy={busy} />
+                      <RemoveMeeting
+                        key={String(m.ended) + String(m.closed)}
+                        s={m}
+                        send={send}
+                        busy={busy}
+                      />
                     </article>
                   );
                 })
@@ -466,38 +503,187 @@ function RemoveMeeting({
   send: Send;
   busy: boolean;
 }) {
-  const label = s.admin
-    ? "Delete meeting"
-    : s.closed
-      ? "Hide meeting"
-      : "Leave meeting";
-  async function remove() {
-    const detail = s.admin
-      ? "This permanently deletes the schedule, bookings and invitations for everyone. This cannot be undone."
+  const [asking, setAsking] = useState(false);
+  const end = s.admin && !s.ended;
+  const label = end
+    ? "End session"
+    : s.admin
+      ? "Delete session"
       : s.closed
-        ? "This hides the meeting from your dashboard. Your booking and attendance record stay in the queue."
-        : "This removes the meeting from your dashboard and releases " +
-          (s.number ? "your group's" : "your") +
-          " booking and preferences. You can return using the original link.";
-    if (!confirm(label + " - " + s.title + "?\n\n" + detail)) return;
-    if (
-      await send(s.admin ? "delete" : "leave", { id: s.id, closed: s.closed })
-    )
-      location.hash = "";
-  }
+        ? "Hide session"
+        : "Leave session";
+  const detail = end
+    ? "Booking and queue changes will stop. You and your students can still view your respective records in Past sessions."
+    : s.admin
+      ? "This permanently deletes the session, bookings and attendance for everyone. This cannot be undone."
+      : s.closed
+        ? "This hides the session from your dashboard. Your booking and attendance are kept."
+        : "This releases your booking and preferences and removes the session from your dashboard.";
   return (
-    <button
-      className="removeMeeting"
-      disabled={busy}
-      onClick={remove}
-      aria-label={label + " - " + s.title}
+    <>
+      <button
+        className={end ? "endSession" : "removeMeeting"}
+        disabled={busy}
+        onClick={() => setAsking(true)}
+        aria-label={label + " - " + s.title}
+      >
+        {end ? <CircleStop /> : s.admin ? <Trash2 /> : <UserMinus />}
+        {label}
+      </button>
+      {asking && (
+        <ConfirmBox
+          title={label + "?"}
+          subject={s.title}
+          detail={detail}
+          label={label}
+          close={() => setAsking(false)}
+          accept={async () => {
+            if (
+              (await send(end ? "end" : s.admin ? "delete" : "leave", {
+                id: s.id,
+                closed: s.closed,
+              })) &&
+              !end
+            )
+              location.hash = "";
+          }}
+        />
+      )}
+    </>
+  );
+}
+function phase(s: View) {
+  return s.ended ? "Past" : s.closed ? "Ongoing" : "Upcoming";
+}
+type Confirmation = {
+  title: string;
+  subject?: string;
+  detail: string;
+  label: string;
+  accept: () => void;
+};
+function ConfirmBox({
+  title,
+  subject,
+  detail,
+  label,
+  accept,
+  close,
+}: Confirmation & { close: () => void }) {
+  const ref = useRef<HTMLDialogElement>(null);
+  useEffect(() => {
+    const dialog = ref.current!;
+    dialog.showModal();
+    return () => dialog.close();
+  }, []);
+  return (
+    <dialog
+      className="confirmBox"
+      ref={ref}
+      aria-label={title}
+      onCancel={close}
     >
-      {s.admin ? <Trash2 /> : <UserMinus />}
-      {label}
-    </button>
+      <h2>{title}</h2>
+      {subject && <strong>{subject}</strong>}
+      <p>{detail}</p>
+      <div>
+        <button onClick={close}>Go back</button>
+        <button
+          className={label === "Delete session" ? "destructive" : "primary"}
+          onClick={() => {
+            close();
+            accept();
+          }}
+        >
+          {label}
+        </button>
+      </div>
+    </dialog>
+  );
+}
+function ShareButton({ link }: { link: string }) {
+  const [state, setState] = useState("Share");
+  useEffect(() => {
+    if (state === "Copied") {
+      const t = setTimeout(() => setState("Share"), 3000);
+      return () => clearTimeout(t);
+    }
+  }, [state]);
+  return (
+    <div className="shareSession">
+      <button
+        aria-live="polite"
+        onClick={async () => {
+          try {
+            await navigator.clipboard.writeText(link);
+            setState("Copied");
+          } catch {
+            setState("manual");
+          }
+        }}
+      >
+        <Share2 />
+        {state === "Copied" ? "Link copied" : "Share"}
+      </button>
+      {state === "manual" && (
+        <input
+          aria-label="Copy session link"
+          readOnly
+          value={link}
+          autoFocus
+          onFocus={(e) => e.target.select()}
+        />
+      )}
+    </div>
+  );
+}
+function History({ s }: { s: View }) {
+  const rows = s.slots.filter((r) => r.owner && (s.admin || r.owner === "You"));
+  return (
+    <section className="panel history">
+      <h2>{s.admin ? "Session history" : "Your session history"}</h2>
+      {s.rank ? (
+        <p>
+          {s.admin
+            ? s.submitted + " preference lists submitted"
+            : s.choices.length
+              ? "Your ranked times in order of preference"
+              : "No preferences submitted."}
+        </p>
+      ) : (
+        !rows.length && (
+          <p>
+            {s.admin
+              ? "No slots were booked."
+              : "You had no booking for this session."}
+          </p>
+        )
+      )}
+      {!s.admin && s.rank && (
+        <ol>
+          {s.choices.map((i) => (
+            <li key={i}>
+              {date(s.slots[i].time)} / {range(s.slots[i], s.minutes)}
+            </li>
+          ))}
+        </ol>
+      )}
+      {rows.map((r) => (
+        <div className="historyRow" key={r.time}>
+          <strong>{r.owner}</strong>
+          <span>
+            {date(r.time)} / {range(r, s.minutes)}
+          </span>
+          <span className={"tag " + (r.status || "")}>
+            {r.status ? queueLabel(r.status) : "Attendance not recorded"}
+          </span>
+        </div>
+      ))}
+    </section>
   );
 }
 function Schedule({ s, send, busy }: { s: View; send: Send; busy: boolean }) {
+  const [question, ask] = useState<Confirmation | null>(null);
   const [selected, select] = useState<number | null>(null),
     [open, filter] = useState(false),
     [choices, setChoices] = useState(s.choices),
@@ -537,20 +723,45 @@ function Schedule({ s, send, busy }: { s: View; send: Send; busy: boolean }) {
     return false;
   }
   function queue(index: number, status: string) {
-    if (
-      !s.closed &&
-      !confirm("Begin the queue and close booking changes for everyone?")
-    )
-      return;
-    void act("queue", { index, status }, "Queue updated.");
+    const run = () => act("queue", { index, status }, "Queue updated.");
+    if (s.closed) void run();
+    else
+      ask({
+        title: "Begin the queue?",
+        subject: full(index),
+        detail:
+          (status === "Skipped"
+            ? "This marks the slot absent and closes"
+            : "This starts the slot and closes") +
+          " booking changes for everyone.",
+        label: status === "Skipped" ? "Mark absent" : "Begin queue",
+        accept: run,
+      });
+  }
+  function cancelBooking() {
+    ask({
+      title: "Cancel your booking?",
+      subject: full(mine),
+      detail: "This will make the slot available to others.",
+      label: "Cancel booking",
+      accept: () => act("cancel", {}, "Booking cancelled."),
+    });
   }
   return (
     <>
+      {question && !s.ended && (
+        <ConfirmBox {...question} close={() => ask(null)} />
+      )}
       <div className="spread meetingActions">
         <a className="crumb" href="#">
-          ← My meetings
+          ← My sessions
         </a>
-        <RemoveMeeting s={s} send={send} busy={busy} />
+        <RemoveMeeting
+          key={String(s.ended) + String(s.closed)}
+          s={s}
+          send={send}
+          busy={busy}
+        />
       </div>
       <div className="spread">
         <h1>
@@ -559,15 +770,17 @@ function Schedule({ s, send, busy }: { s: View; send: Send; busy: boolean }) {
         </h1>
         <span className="mode">
           <i />
-          {s.paused
-            ? "Queue paused"
-            : s.closed
-              ? "Booking closed"
-              : s.rank
-                ? "Preferences open"
-                : count
-                  ? "Bookings open"
-                  : "Fully booked"}
+          {s.ended
+            ? "Session ended"
+            : s.paused
+              ? "Queue paused"
+              : s.closed
+                ? "Booking closed"
+                : s.rank
+                  ? "Preferences open"
+                  : count
+                    ? "Bookings open"
+                    : "Fully booked"}
         </span>
       </div>
       <div className="meta">
@@ -585,7 +798,7 @@ function Schedule({ s, send, busy }: { s: View; send: Send; busy: boolean }) {
             {s.venue}
           </span>
         )}
-        {s.meet && (
+        {s.meet && !s.ended && (
           <a className="meet" href={s.meet} target="_blank" rel="noreferrer">
             <Video />
             Join Google Meet
@@ -596,350 +809,343 @@ function Schedule({ s, send, busy }: { s: View; send: Send; busy: boolean }) {
           {s.host} {s.admin && "(you)"}
         </span>
       </div>
-      <Notice s={s} />
-      {s.admin && (
-        <section className="panel host">
-          <div className="spread">
-            <div className="flex share">
-              <input
-                readOnly
-                value={link}
-                aria-label="Meeting link"
-                onFocus={(e) => e.target.select()}
-              />
-              <button
-                onClick={async () => {
-                  try {
-                    await navigator.clipboard.writeText(link);
-                    say("Link copied.");
-                  } catch {
-                    say("Select and copy the meeting link above.");
-                  }
-                }}
-              >
-                <Copy />
-                Copy link
-              </button>
-            </div>
-            <button
-              onClick={() => {
-                write(s.notice);
-                edit(!editing);
-              }}
-            >
-              <Megaphone />
-              {editing ? "Close" : s.notice ? "Edit announcement" : "Announce"}
-            </button>
-            {!s.rank && (
-              <button
-                disabled={busy || !s.closed}
-                onClick={() => act("pause", {}, "")}
-              >
-                {s.paused ? "Resume queue" : "Pause queue"}
-              </button>
-            )}
-          </div>
-          {editing && (
-            <form
-              onSubmit={async (e) => {
-                e.preventDefault();
-                if (
-                  await act(
-                    "announce",
-                    { notice: draft },
-                    "Announcement pinned.",
-                  )
-                )
-                  edit(false);
-              }}
-            >
-              <textarea
-                aria-label="Announcement"
-                required
-                maxLength={500}
-                placeholder="Write an update for everyone in this meeting"
-                value={draft}
-                onChange={(e) => write(e.target.value)}
-              />
-              <div className="flex">
-                <button className="primary" disabled={busy || !draft.trim()}>
-                  Pin announcement
+      {s.ended ? (
+        <History s={s} />
+      ) : (
+        <>
+          <Notice s={s} />
+          {s.admin && (
+            <section className="panel host">
+              <div className="spread">
+                <ShareButton link={link} />
+                <button
+                  onClick={() => {
+                    write(s.notice);
+                    edit(!editing);
+                  }}
+                >
+                  <Megaphone />
+                  {editing
+                    ? "Close"
+                    : s.notice
+                      ? "Edit announcement"
+                      : "Announce"}
                 </button>
-                {s.notice && (
+                {!s.rank && (
                   <button
-                    type="button"
-                    onClick={async () => {
-                      if (
-                        await act(
-                          "announce",
-                          { notice: "" },
-                          "Announcement removed.",
-                        )
-                      )
-                        edit(false);
-                    }}
+                    disabled={busy || !s.closed}
+                    onClick={() => act("pause", {}, "")}
                   >
-                    Remove announcement
+                    {s.paused ? "Resume queue" : "Pause queue"}
                   </button>
                 )}
               </div>
-            </form>
-          )}
-        </section>
-      )}
-      <div className="panel sheet">
-        <div className="toolbar spread">
-          <div className="flex">
-            <Table2 className="green" />
-            <h2>{s.closed ? "Queue" : "Schedule"}</h2>
-            <small>
-              {s.rank
-                ? s.submitted + " submitted"
-                : count + " of " + s.slots.length + " available"}
-            </small>
-          </div>
-          {!s.admin && s.group && (
-            <label>
-              Group{" "}
-              <input
-                aria-label="Group number"
-                style={{ width: 95, display: "inline" }}
-                type="number"
-                min="1"
-                disabled={!!s.number}
-                value={s.number || number}
-                onChange={(e) => group(e.target.value)}
-              />
-            </label>
-          )}
-          {!s.closed && !s.rank && (
-            <button onClick={() => filter(!open)}>
-              {open ? "Show all" : "Available only"}
-            </button>
-          )}
-        </div>
-        <div className="scroll">
-          <table aria-label="Meeting schedule">
-            <thead>
-              <tr className="letters">
-                <th />
-                <th>A</th>
-                <th>B</th>
-                <th>C</th>
-                <th>D</th>
-              </tr>
-              <tr>
-                <th>#</th>
-                <th>Time</th>
-                <th>{s.group ? "Group" : "Participant"}</th>
-                <th>Status</th>
-                <th>Action</th>
-              </tr>
-            </thead>
-            <tbody>
-              {s.slots.map((r, i) => {
-                const own = mine === i,
-                  chosen = s.rank ? choices.includes(i) : selected === i;
-                const status =
-                  r.status ||
-                  (s.closed && r.owner
-                    ? "Waiting"
-                    : own
-                      ? "Confirmed"
-                      : r.owner
-                        ? s.closed
-                          ? "Waiting"
-                          : "Booked"
-                        : s.closed
-                          ? "Closed"
-                          : chosen
-                            ? "Selected"
-                            : "Available");
-                return (
-                  <Fragment key={i}>
-                    {(!open || !r.owner || s.closed) && (
-                      <tr className={chosen ? "chosen" : own ? "mine" : ""}>
-                        <th scope="row">{i + 1}</th>
-                        <td>
-                          {multi && (
-                            <small>
-                              {date(r.time)}
-                              <br />
-                            </small>
-                          )}
-                          {time(i)}
-                          {r.owner && (
-                            <small className="mobileOwner">{r.owner}</small>
-                          )}
-                        </td>
-                        <td>{r.owner || "—"}</td>
-                        <td>
-                          <span className={"tag " + status}>
-                            <i />
-                            {queueLabel(status)}
-                          </span>
-                        </td>
-                        <td>
-                          {r.owner ? (
-                            s.admin ? (
-                              r.status === "Live" ? (
-                                <>
-                                  <button onClick={() => queue(i, "Done")}>
-                                    Done
-                                  </button>
-                                  <button onClick={() => queue(i, "Skipped")}>
-                                    Absent
-                                  </button>
-                                </>
-                              ) : r.status ? (
-                                <button onClick={() => queue(i, "Waiting")}>
-                                  Reopen
-                                </button>
-                              ) : (
-                                <>
-                                  <button
-                                    disabled={
-                                      s.paused ||
-                                      s.slots.some((x) => x.status === "Live")
-                                    }
-                                    onClick={() => queue(i, "Live")}
-                                  >
-                                    Start
-                                  </button>
-                                  <button onClick={() => queue(i, "Skipped")}>
-                                    Absent
-                                  </button>
-                                </>
-                              )
-                            ) : own ? (
-                              "Yours"
-                            ) : (
-                              "—"
-                            )
-                          ) : s.closed || s.admin ? (
-                            "—"
-                          ) : (
-                            <button
-                              disabled={busy}
-                              aria-pressed={chosen}
-                              aria-label={"Select " + full(i)}
-                              onClick={() => {
-                                say("");
-                                if (!s.rank) select(chosen ? null : i);
-                                else if (chosen)
-                                  setChoices(choices.filter((x) => x !== i));
-                                else if (choices.length < 3)
-                                  setChoices([...choices, i]);
-                                else say("Remove a choice first.");
-                              }}
-                            >
-                              {chosen
-                                ? s.rank
-                                  ? "#" + (choices.indexOf(i) + 1)
-                                  : "Selected"
-                                : s.rank
-                                  ? "Rank"
-                                  : "Select"}
-                            </button>
-                          )}
-                        </td>
-                      </tr>
-                    )}
-                    {!!r.gap && !open && (
-                      <tr className="gap">
-                        <th>–</th>
-                        <td colSpan={4}>
-                          Break · {clock(r.time, s.minutes)} –{" "}
-                          {clock(r.time, s.minutes + r.gap)} · {r.gap} min
-                        </td>
-                      </tr>
-                    )}
-                  </Fragment>
-                );
-              })}
-            </tbody>
-          </table>
-          {open && !count && <p className="empty">No available slots.</p>}
-        </div>
-        {s.admin ? (
-          <>
-            {note && <p role="status">{note}</p>}
-            {mine >= 0 && !s.closed && (
-              <button
-                disabled={busy}
-                onClick={() => act("cancel", {}, "Booking cancelled.")}
-              >
-                Release my existing slot
-              </button>
-            )}
-          </>
-        ) : (
-          <div className="bar spread">
-            <div aria-live="polite">
-              <strong>
-                {s.rank
-                  ? choices.map(full).join(" → ") || "Rank up to three times"
-                  : selected !== null
-                    ? "Selected · " + full(selected)
-                    : mine >= 0
-                      ? "Confirmed · " + full(mine)
-                      : s.closed
-                        ? "Booking closed"
-                        : "Choose a time slot"}
-              </strong>
-              <small>
-                {note ||
-                  (s.closed
-                    ? "Changes are closed."
-                    : s.rank
-                      ? "Select times in order of preference."
-                      : mine >= 0
-                        ? "Choose another time to move your booking."
-                        : "Select a time and confirm to reserve it.")}
-              </small>
-            </div>
-            {!s.closed &&
-              (s.rank ? (
-                <button
-                  className="primary"
-                  disabled={!choices.length || busy}
-                  onClick={() =>
-                    act("rank", { choices, number }, "Preferences saved.")
-                  }
-                >
-                  Save preferences
-                </button>
-              ) : mine >= 0 && selected === null ? (
-                <button
-                  disabled={busy}
-                  onClick={() =>
-                    confirm("Release your slot?") &&
-                    act("cancel", {}, "Booking cancelled.")
-                  }
-                >
-                  Cancel booking
-                </button>
-              ) : (
-                <button
-                  className="primary"
-                  disabled={selected === null || busy}
-                  onClick={async () => {
+              {editing && (
+                <form
+                  onSubmit={async (e) => {
+                    e.preventDefault();
                     if (
                       await act(
-                        "book",
-                        { index: selected, number },
-                        "Booking confirmed.",
+                        "announce",
+                        { notice: draft },
+                        "Announcement pinned.",
                       )
                     )
-                      filter(false);
+                      edit(false);
                   }}
                 >
-                  {mine >= 0 ? "Confirm move" : "Confirm booking"}
+                  <textarea
+                    aria-label="Announcement"
+                    required
+                    maxLength={500}
+                    placeholder="Write an update for everyone in this session"
+                    value={draft}
+                    onChange={(e) => write(e.target.value)}
+                  />
+                  <div className="flex">
+                    <button
+                      className="primary"
+                      disabled={busy || !draft.trim()}
+                    >
+                      Pin announcement
+                    </button>
+                    {s.notice && (
+                      <button
+                        type="button"
+                        onClick={async () => {
+                          if (
+                            await act(
+                              "announce",
+                              { notice: "" },
+                              "Announcement removed.",
+                            )
+                          )
+                            edit(false);
+                        }}
+                      >
+                        Remove announcement
+                      </button>
+                    )}
+                  </div>
+                </form>
+              )}
+            </section>
+          )}
+          <div className="panel sheet">
+            <div className="toolbar spread">
+              <div className="flex">
+                <Table2 className="green" />
+                <h2>{s.closed ? "Queue" : "Schedule"}</h2>
+                <small>
+                  {s.rank
+                    ? s.submitted + " submitted"
+                    : count + " of " + s.slots.length + " available"}
+                </small>
+              </div>
+              {!s.admin && s.group && (
+                <label>
+                  Group{" "}
+                  <input
+                    aria-label="Group number"
+                    style={{ width: 95, display: "inline" }}
+                    type="number"
+                    min="1"
+                    disabled={!!s.number}
+                    value={s.number || number}
+                    onChange={(e) => group(e.target.value)}
+                  />
+                </label>
+              )}
+              {!s.closed && !s.rank && (
+                <button onClick={() => filter(!open)}>
+                  {open ? "Show all" : "Available only"}
                 </button>
-              ))}
+              )}
+            </div>
+            <div className="scroll">
+              <table aria-label="Session schedule">
+                <thead>
+                  <tr className="letters">
+                    <th />
+                    <th>A</th>
+                    <th>B</th>
+                    <th>C</th>
+                    <th>D</th>
+                  </tr>
+                  <tr>
+                    <th>#</th>
+                    <th>Time</th>
+                    <th>{s.group ? "Group" : "Participant"}</th>
+                    <th>Status</th>
+                    <th>Action</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {s.slots.map((r, i) => {
+                    const own = mine === i,
+                      chosen = s.rank ? choices.includes(i) : selected === i;
+                    const status =
+                      r.status ||
+                      (s.closed && r.owner
+                        ? "Waiting"
+                        : own
+                          ? "Confirmed"
+                          : r.owner
+                            ? s.closed
+                              ? "Waiting"
+                              : "Booked"
+                            : s.closed
+                              ? "Closed"
+                              : chosen
+                                ? "Selected"
+                                : "Available");
+                    return (
+                      <Fragment key={i}>
+                        {(!open || !r.owner || s.closed) && (
+                          <tr className={chosen ? "chosen" : own ? "mine" : ""}>
+                            <th scope="row">{i + 1}</th>
+                            <td>
+                              {multi && (
+                                <small>
+                                  {date(r.time)}
+                                  <br />
+                                </small>
+                              )}
+                              {time(i)}
+                              {r.owner && (
+                                <small className="mobileOwner">{r.owner}</small>
+                              )}
+                            </td>
+                            <td>{r.owner || "—"}</td>
+                            <td>
+                              <span className={"tag " + status}>
+                                <i />
+                                {queueLabel(status)}
+                              </span>
+                            </td>
+                            <td>
+                              {r.owner ? (
+                                s.admin ? (
+                                  r.status === "Live" ? (
+                                    <>
+                                      <button onClick={() => queue(i, "Done")}>
+                                        Done
+                                      </button>
+                                      <button
+                                        onClick={() => queue(i, "Skipped")}
+                                      >
+                                        Absent
+                                      </button>
+                                    </>
+                                  ) : r.status ? (
+                                    <button onClick={() => queue(i, "Waiting")}>
+                                      Reopen
+                                    </button>
+                                  ) : (
+                                    <>
+                                      <button
+                                        disabled={
+                                          s.paused ||
+                                          s.slots.some(
+                                            (x) => x.status === "Live",
+                                          )
+                                        }
+                                        onClick={() => queue(i, "Live")}
+                                      >
+                                        Start
+                                      </button>
+                                      <button
+                                        onClick={() => queue(i, "Skipped")}
+                                      >
+                                        Absent
+                                      </button>
+                                    </>
+                                  )
+                                ) : own ? (
+                                  "Yours"
+                                ) : (
+                                  "—"
+                                )
+                              ) : s.closed || s.admin ? (
+                                "—"
+                              ) : (
+                                <button
+                                  disabled={busy}
+                                  aria-pressed={chosen}
+                                  aria-label={"Select " + full(i)}
+                                  onClick={() => {
+                                    say("");
+                                    if (!s.rank) select(chosen ? null : i);
+                                    else if (chosen)
+                                      setChoices(
+                                        choices.filter((x) => x !== i),
+                                      );
+                                    else if (choices.length < 3)
+                                      setChoices([...choices, i]);
+                                    else say("Remove a choice first.");
+                                  }}
+                                >
+                                  {chosen
+                                    ? s.rank
+                                      ? "#" + (choices.indexOf(i) + 1)
+                                      : "Selected"
+                                    : s.rank
+                                      ? "Rank"
+                                      : "Select"}
+                                </button>
+                              )}
+                            </td>
+                          </tr>
+                        )}
+                        {!!r.gap && !open && (
+                          <tr className="gap">
+                            <th>–</th>
+                            <td colSpan={4}>
+                              Break · {clock(r.time, s.minutes)} –{" "}
+                              {clock(r.time, s.minutes + r.gap)} · {r.gap} min
+                            </td>
+                          </tr>
+                        )}
+                      </Fragment>
+                    );
+                  })}
+                </tbody>
+              </table>
+              {open && !count && <p className="empty">No available slots.</p>}
+            </div>
+            {s.admin ? (
+              <>
+                {note && <p role="status">{note}</p>}
+                {mine >= 0 && !s.closed && (
+                  <button disabled={busy} onClick={cancelBooking}>
+                    Release my existing slot
+                  </button>
+                )}
+              </>
+            ) : (
+              <div className="bar spread">
+                <div aria-live="polite">
+                  <strong>
+                    {s.rank
+                      ? choices.map(full).join(" → ") ||
+                        "Rank up to three times"
+                      : selected !== null
+                        ? "Selected · " + full(selected)
+                        : mine >= 0
+                          ? "Confirmed · " + full(mine)
+                          : s.closed
+                            ? "Booking closed"
+                            : "Choose a time slot"}
+                  </strong>
+                  <small>
+                    {note ||
+                      (s.closed
+                        ? "Changes are closed."
+                        : s.rank
+                          ? "Select times in order of preference."
+                          : mine >= 0
+                            ? "Choose another time to move your booking."
+                            : "Select a time and confirm to reserve it.")}
+                  </small>
+                </div>
+                {!s.closed &&
+                  (s.rank ? (
+                    <button
+                      className="primary"
+                      disabled={!choices.length || busy}
+                      onClick={() =>
+                        act("rank", { choices, number }, "Preferences saved.")
+                      }
+                    >
+                      Save preferences
+                    </button>
+                  ) : mine >= 0 && selected === null ? (
+                    <button disabled={busy} onClick={cancelBooking}>
+                      Cancel booking
+                    </button>
+                  ) : (
+                    <button
+                      className="primary"
+                      disabled={selected === null || busy}
+                      onClick={async () => {
+                        if (
+                          await act(
+                            "book",
+                            { index: selected, number },
+                            "Booking confirmed.",
+                          )
+                        )
+                          filter(false);
+                      }}
+                    >
+                      {mine >= 0 ? "Confirm move" : "Confirm booking"}
+                    </button>
+                  ))}
+              </div>
+            )}
           </div>
-        )}
-      </div>
+        </>
+      )}
     </>
   );
 }

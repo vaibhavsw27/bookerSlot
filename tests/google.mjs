@@ -180,6 +180,7 @@ try {
     "Ready",
   );
   cookie = studentCookie;
+  await assert.rejects(perform("end"), /host access/);
   await perform("book", { index: 0 });
   cookie = hostCookie;
   assert.equal(
@@ -188,7 +189,19 @@ try {
   );
   assert.equal((await perform("pause", { paused: false })).paused, true);
   await perform("pause", { paused: true });
+  await assert.rejects(perform("end"), /current slot/);
   await perform("queue", { index: 0, status: "Done" });
+  const past = await perform("end");
+  assert.equal(past.ended, true);
+  assert.equal(past.slots[0].owner, "invitee@example.edu");
+  await assert.rejects(perform("announce", { notice: "closed" }));
+  cookie = studentCookie;
+  const record = await perform("state");
+  assert.equal(record.ended, true);
+  assert.equal(record.slots[0].owner, "You");
+  assert.equal(record.slots[0].status, "Done");
+  await assert.rejects(perform("book", { index: 2, currentIndex: 0 }));
+  cookie = hostCookie;
   assert.equal(await perform("delete"), undefined);
   console.log(
     "PostgreSQL publishing, bookings, announcements, queue and deletion passed.",
@@ -211,6 +224,10 @@ try {
   assert.equal(sheet.number, "8");
   assert.equal(sheet.slots[0].gap, 15);
   assert.equal(sheet.meet, "https://meet.google.com/abc-defg-hij");
+  cookie = hostCookie;
+  assert.equal((await perform("end")).ended, true);
+  cookie = studentCookie;
+  assert.deepEqual((await perform("state")).choices, [2, 0]);
   cookie = hostCookie;
   await perform("delete");
   const logout = await call("/api", JSON.stringify({ action: "logout" }));
