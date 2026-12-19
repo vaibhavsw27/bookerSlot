@@ -51,7 +51,23 @@ function Notice({ s }: { s: View }) {
     </aside>
   ) : null;
 }
+function LoadingScreen({ message }: { message: string }) {
+  return (
+    <main className="loadingScreen" role="status" aria-live="polite">
+      <div className="loadingIcon" aria-hidden="true">
+        <CalendarCheck2 />
+      </div>
+      <strong>BookerSlot</strong>
+      <p>{message}</p>
+      <div className="loadingTrack" aria-hidden="true">
+        <span />
+      </div>
+    </main>
+  );
+}
 export default function Home() {
+  const [leaving, setLeaving] = useState(false);
+  const [loadingRoute, setLoadingRoute] = useState("");
   const [period, setPeriod] = useState("All sessions");
   const [filterBy, setFilterBy] = useState("All");
   const [data, set] = useState<Data>(),
@@ -110,10 +126,14 @@ export default function Home() {
   }
   useEffect(() => {
     function navigate() {
-      go(location.hash.slice(1));
+      const target = location.hash.slice(1);
+      go(target);
       warn("");
       window.scrollTo(0, 0);
-      void send("state");
+      setLoadingRoute(target);
+      void send("state").finally(() => {
+        if (location.hash.slice(1) === target) setLoadingRoute("");
+      });
     }
     navigate();
     const reason = new URLSearchParams(location.search).get("auth");
@@ -126,7 +146,14 @@ export default function Home() {
       );
     }
     window.addEventListener("hashchange", navigate);
-    return () => window.removeEventListener("hashchange", navigate);
+    function restore() {
+      setLeaving(false);
+    }
+    window.addEventListener("pageshow", restore);
+    return () => {
+      window.removeEventListener("hashchange", navigate);
+      window.removeEventListener("pageshow", restore);
+    };
   }, []);
   const signedIn = !!data?.user;
   useEffect(() => {
@@ -150,8 +177,24 @@ export default function Home() {
       {error}
     </p>
   );
-  if (!data)
-    return <main className="wrap">{alert || "Opening BookerSlot…"}</main>;
+  if (!data) {
+    if (error)
+      return (
+        <main className="loadingScreen">
+          {alert}
+          <button onClick={() => location.reload()}>Try again</button>
+        </main>
+      );
+    return (
+      <LoadingScreen
+        message={
+          route && route !== "new"
+            ? "Opening your session..."
+            : "Loading your sessions..."
+        }
+      />
+    );
+  }
   if (!data.user && !data.local) {
     const invited = route && route !== "new";
     return (
@@ -161,7 +204,14 @@ export default function Home() {
           <span>Created by Vaibhav</span>
         </div>
         <div className="introHero">
-          <form method="post" action="/auth/google">
+          <form
+            method="post"
+            action="/auth/google"
+            onSubmit={(e) => {
+              if (leaving) e.preventDefault();
+              else setLeaving(true);
+            }}
+          >
             <input type="hidden" name="meeting" value={route} />
             <h1>
               {invited ? (
@@ -182,7 +232,7 @@ export default function Home() {
             {alert}
             {location.protocol === "https:" ||
             location.origin === "http://localhost:3000" ? (
-              <button className="googleSign">
+              <button className="googleSign" aria-busy={leaving}>
                 <svg viewBox="0 0 24 24" aria-hidden="true">
                   <path
                     fill="#4285F4"
@@ -201,7 +251,7 @@ export default function Home() {
                     d="M12 6.38c1.62 0 3.06.56 4.2 1.64l3.15-3.15A10.6 10.6 0 0 0 12 1a11 11 0 0 0-9.85 6.07l3.69 2.84C6.71 8.31 9.14 6.38 12 6.38z"
                   />
                 </svg>
-                Continue with Google
+                {leaving ? "Opening Google..." : "Continue with Google"}
               </button>
             ) : (
               <a
@@ -346,13 +396,17 @@ export default function Home() {
           </div>
         </div>
       </header>
-      <main className="wrap">
+      <main key={route} className="wrap routeView">
         {alert}
         {route === "new" ? (
           <Create local={data.local} send={send} busy={busy} />
         ) : route ? (
           s ? (
             <Schedule key={s.id + data.user} s={s} send={send} busy={busy} />
+          ) : loadingRoute === route ? (
+            <p className="sessionPending" role="status">
+              Opening your session...
+            </p>
           ) : (
             <section className="panel form">
               <h2>Session unavailable</h2>Check the link or ask the host to

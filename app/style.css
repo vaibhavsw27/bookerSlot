@@ -1627,3 +1627,134 @@ body:has(.intro) {
     padding: 8px 10px;
   }
 }
+
+/* Initial session lookup and the return from Google sign-in */
+.loadingScreen {
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: 10px;
+  min-height: 100svh;
+  padding: 24px;
+  text-align: center;
+  background: radial-gradient(ellipse at center, #edf5ff, white 72%);
+}
+.loadingIcon {
+  display: grid;
+  place-items: center;
+  color: white;
+  background: #145bdb;
+  border-radius: 20px;
+  width: 66px;
+  height: 66px;
+  box-shadow:
+    0 9px 24px #1757c029,
+    inset 0 -5px #104da9;
+}
+.loadingIcon svg {
+  width: 36px;
+  height: 36px;
+}
+.loadingScreen strong {
+  font-size: 28px;
+  letter-spacing: -1px;
+  color: #152947;
+}
+.loadingScreen p:not(.error),
+.sessionPending {
+  color: var(--muted);
+  font-size: 15px;
+}
+.loadingTrack {
+  width: 168px;
+  height: 4px;
+  overflow: hidden;
+  border-radius: 6px;
+  margin-top: 12px;
+  background: #d7e6ff;
+}
+.loadingTrack span {
+  display: block;
+  height: 100%;
+  width: 40%;
+  border-radius: inherit;
+  margin: auto;
+  background: var(--blue);
+}
+.sessionPending {
+  text-align: center;
+  padding: 18vh 0;
+}
+.googleSign[aria-busy="true"] {
+  cursor: progress;
+}
+@keyframes sessionLoading {
+  from {
+    transform: translateX(-180%);
+  }
+  to {
+    transform: translateX(180%);
+  }
+}
+@keyframes enterPage {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@keyframes showBackdrop {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .loadingTrack span {
+    animation: sessionLoading 1.15s ease-in-out infinite;
+  }
+  .routeView,
+  .intro,
+  .login,
+  .review,
+  .editor:not([hidden]),
+  .history,
+  .host form {
+    animation: enterPage 210ms ease-out;
+  }
+  .confirmBox[open] {
+    animation: enterPage 160ms ease-out;
+  }
+  .confirmBox::backdrop {
+    animation: showBackdrop 150ms ease-out;
+  }
+  button,
+  .button,
+  .meetingRow,
+  nav a,
+  .sheet td,
+  .sheet th,
+  .tag {
+    transition:
+      background-color 160ms ease,
+      color 160ms ease,
+      border-color 160ms ease,
+      box-shadow 160ms ease,
+      transform 120ms ease;
+  }
+  button:enabled:active,
+  .button:active {
+    transform: scale(0.975);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  button,
+  .button {
+    transition: none;
+  }
+}
